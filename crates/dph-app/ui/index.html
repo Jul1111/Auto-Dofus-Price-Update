@@ -35,7 +35,7 @@
       <h6>Général</h6>
       <a data-page="home" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Accueil</span></a>
       <a data-page="prices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>Prix</span></a>
-      <a data-page="sales"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg><span>Mes ventes</span></a>
+      <a data-page="sales"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg><span>Ventes en cours</span></a>
       <h6>Outils</h6>
       <a data-page="calibration"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span>Calibration</span></a>
       <a data-page="shortcuts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M7 14h10"/></svg><span>Raccourcis</span></a>
@@ -57,8 +57,8 @@
 
         <div class="hero glass">
           <div class="copy">
-            <h2>Dofus Price Helper : ton assistant de l'Hôtel de vente</h2>
-            <p>Lit le prix le plus bas, passe juste en dessous et remplit « Prix du lot » pour toi. Ouvre l'HDV dans le jeu, puis appuie sur tes raccourcis.</p>
+            <h2>L'assistant de prix pour l'Hôtel de vente</h2>
+            <p>Le prix le plus bas est lu, un prix juste en dessous est calculé et « Prix du lot » est rempli automatiquement. Il suffit d'ouvrir l'HDV dans le jeu et d'utiliser les raccourcis.</p>
             <div class="actions">
               <button class="ghost-btn" data-action="calibrate_auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></svg>Calibrer automatiquement</button>
               <div class="status-bar">
@@ -95,7 +95,7 @@
             <div id="last-result" class="hidden"></div>
             <div class="progress hidden" id="loop-progress"><div></div></div>
             <div class="actions"><button class="btn small hidden" id="btn-stop" style="margin-top:10px"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Arrêter</button></div>
-            <div id="recent"><p class="empty">Tes prochaines actions s'afficheront ici.</p></div>
+            <div id="recent"><p class="empty">Les prochaines actions s'afficheront ici.</p></div>
           </div>
         </div>
       </section>
@@ -116,9 +116,9 @@
           </div>
           <div class="card glass">
             <h2>Aperçu</h2>
-            <p class="sub">Essaie un prix concurrent pour voir le tien.</p>
+            <p class="sub">Saisir un prix concurrent pour voir le prix proposé.</p>
             <div class="field"><div class="lbl">Moins cher dans le tableau</div><div class="ctl"><input type="number" id="pv-in" value="12500" min="1"></div></div>
-            <div class="field"><div class="lbl">Ton prix</div><div class="ctl"><b id="pv-out" style="font-size:20px">-</b></div></div>
+            <div class="field"><div class="lbl">Prix proposé</div><div class="ctl"><b id="pv-out" style="font-size:20px">-</b></div></div>
           </div>
           <div class="card glass">
             <h2>Garde-fous</h2>
@@ -143,15 +143,15 @@
 
       <!-- ============================================================ MES VENTES -->
       <section class="page" id="page-sales">
-        <div class="page-head"><div><h1>Mes ventes</h1><p>Remettre tes ventes en cours sous le moins cher.</p></div></div>
+        <div class="page-head"><div><h1>Ventes en cours</h1><p>Repasser les ventes en cours sous le prix le plus bas.</p></div></div>
         <div class="grid">
           <div class="card glass">
             <h2>Toute la liste</h2>
-            <p class="sub">Parcourt tes ventes une à une avec <kbd data-hk="relist_all">CTRL+F3</kbd>.</p>
+            <p class="sub">Parcourt les ventes en cours une à une avec <kbd data-hk="relist_all">CTRL+F3</kbd>.</p>
             <div class="field"><div class="lbl">Activer « Toute la liste »<small>L'outil clique et fait défiler la liste lui-même.</small></div>
               <div class="ctl"><label class="switch danger"><input type="checkbox" data-key="RELIST_AUTO"><span></span></label></div></div>
             <div class="callout warn" style="margin:6px 0 4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2 21h20zM12 10v5M12 18h.01"/></svg>
-              <div>C'est le mode le plus risqué vis-à-vis des CGU d'Ankama : l'outil enchaîne clics et défilement sans toi.</div></div>
+              <div>C'est le mode le plus risqué vis-à-vis des CGU d'Ankama : l'outil enchaîne clics et défilement sans intervention.</div></div>
             <div class="field"><div class="lbl">Ventes au maximum par passage</div><div class="ctl"><input type="number" data-key="RELIST_MAX" min="1" step="1"></div></div>
             <div class="field"><div class="lbl">Pause entre deux ventes<small>Secondes.</small></div><div class="ctl"><input type="number" data-key="RELIST_DELAY" min="0" step="0.1"></div></div>
             <div class="field"><div class="lbl">Valider la confirmation avec Entrée</div><div class="ctl"><label class="switch"><input type="checkbox" data-key="RELIST_CONFIRM_ENTER"><span></span></label></div></div>
@@ -195,7 +195,7 @@
           </div>
           <div class="card glass span-2">
             <h2>Zones</h2>
-            <p class="sub">Calibration à la main : souris sur l'élément dans le jeu, puis le raccourci (×2 = coin opposé).</p>
+            <p class="sub">Calibration manuelle : placer la souris sur l'élément dans le jeu, puis utiliser le raccourci (×2 pour le coin opposé).</p>
             <div class="zones" id="zones"></div>
           </div>
         </div>
@@ -203,19 +203,19 @@
 
       <!-- ============================================================ RACCOURCIS -->
       <section class="page" id="page-shortcuts">
-        <div class="page-head"><div><h1>Raccourcis</h1><p>« Changer », puis appuie sur la nouvelle touche ou combinaison (Échap = annuler).</p></div>
+        <div class="page-head"><div><h1>Raccourcis</h1><p>Cliquer sur « Changer », puis appuyer sur la nouvelle touche ou combinaison (Échap pour annuler).</p></div>
           <div class="actions"><button class="btn small" id="hk-pause">Mettre en pause</button><button class="btn small" id="hk-reset">Rétablir par défaut</button></div></div>
         <div class="grid">
           <div class="card glass"><h2>Vendre</h2><div id="hk-sell"></div></div>
-          <div class="card glass"><h2>Mes ventes</h2><div id="hk-sales"></div></div>
+          <div class="card glass"><h2>Ventes en cours</h2><div id="hk-sales"></div></div>
           <div class="card glass"><h2>Divers</h2><div id="hk-misc"></div></div>
           <div class="card glass"><h2>Calibration</h2><div id="hk-calib"></div></div>
           <div class="card glass">
             <h2>Saisie</h2>
-            <div class="field"><div class="lbl">Coller le prix automatiquement<small>Sinon le prix est seulement copié (Ctrl+V).</small></div><div class="ctl"><label class="switch"><input type="checkbox" data-key="AUTO_PASTE"><span></span></label></div></div>
+            <div class="field"><div class="lbl">Coller le prix automatiquement<small>Sinon, le prix est seulement copié (à coller avec Ctrl+V).</small></div><div class="ctl"><label class="switch"><input type="checkbox" data-key="AUTO_PASTE"><span></span></label></div></div>
             <div class="field"><div class="lbl">Cliquer sur « Prix du lot » avant de coller</div><div class="ctl"><label class="switch"><input type="checkbox" data-key="CLICK_FIELD"><span></span></label></div></div>
-            <div class="field"><div class="lbl">F1 intelligent<small>Vend un objet ou met à jour ta vente, selon l'écran.</small></div><div class="ctl"><label class="switch"><input type="checkbox" data-key="SMART_F1"><span></span></label></div></div>
-            <div class="field"><div class="lbl">Mettre en vente automatiquement (Entrée)<small>La vente part sans que tu vérifies le prix.</small></div><div class="ctl"><label class="switch danger"><input type="checkbox" data-key="AUTO_VALIDATE"><span></span></label></div></div>
+            <div class="field"><div class="lbl">F1 intelligent<small>Vend un objet ou met à jour la vente sélectionnée, selon l'écran.</small></div><div class="ctl"><label class="switch"><input type="checkbox" data-key="SMART_F1"><span></span></label></div></div>
+            <div class="field"><div class="lbl">Mettre en vente automatiquement (Entrée)<small>La vente part sans vérification manuelle du prix.</small></div><div class="ctl"><label class="switch danger"><input type="checkbox" data-key="AUTO_VALIDATE"><span></span></label></div></div>
             <div class="field"><div class="lbl">Relire « Prix du lot » avant de valider</div><div class="ctl"><label class="switch"><input type="checkbox" data-key="VERIFY_BEFORE_ENTER"><span></span></label></div></div>
           </div>
         </div>
@@ -273,7 +273,7 @@
 
   <aside class="drawer glass" id="drawer">
     <header><b>Lecture de l'HDV</b><div class="actions"><button class="btn small" data-action="read_test">Relire</button><button class="icon-btn" id="drawer-close" title="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></header>
-    <div class="body" id="drawer-body"><div class="bubble">Lit le tableau, la quantité, le prix moyen et ton prix, <b>sans rien toucher dans le jeu</b>. Pratique pour vérifier la calibration.</div></div>
+    <div class="body" id="drawer-body"><div class="bubble">Lit le tableau, la quantité, le prix moyen et le prix actuel, <b>sans rien toucher dans le jeu</b>. Pratique pour vérifier la calibration.</div></div>
   </aside>
 
   <div id="toasts"></div>

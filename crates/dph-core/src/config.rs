@@ -285,7 +285,7 @@ pub fn profile_fields() -> Vec<&'static str> {
 /// Pourquoi `name` ne peut pas être un nouveau profil (`None` = accepté).
 pub fn profile_name_problem(name: &str, existing: &[String]) -> Option<String> {
     if name.is_empty() {
-        return Some("donne un nom au profil".into());
+        return Some("le profil doit avoir un nom".into());
     }
     if name.chars().count() > 30 {
         return Some("nom trop long (30 caractères au plus)".into());
@@ -599,7 +599,7 @@ impl Config {
 
     pub fn delete_profile(&mut self, name: &str) -> Result<(), String> {
         if name == self.profile {
-            return Err("impossible de supprimer le profil actif : choisis-en un autre d'abord".into());
+            return Err("le profil actif ne peut pas être supprimé : activer d'abord un autre profil".into());
         }
         if !self.profiles.contains_key(name) {
             return Err(format!("profil inconnu : {name}"));

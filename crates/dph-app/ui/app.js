@@ -18,11 +18,11 @@ const logLines = [];
 const ACCENTS = { blue: "#5b7cfa", violet: "#7c5ce6", green: "#2fa36f", amber: "#d08a1e", pink: "#d9508f", cyan: "#1fa3c2" };
 
 const HOTKEY_LABELS = {
-  sell: "Vendre (objet de l'inventaire) ou mettre à jour (une de tes ventes)",
+  sell: "Vendre (objet de l'inventaire) ou mettre à jour (vente en cours)",
   sell_all: "Tout vendre : répète la mise en vente tant que c'est sûr",
   optimize: "Meilleur lot (prix par objet le plus haut)",
   relist: "Remettre la vente sélectionnée sous le moins cher",
-  relist_all: "Toute la liste (interrupteur dans « Mes ventes »)",
+  relist_all: "Toute la liste (interrupteur dans « Ventes en cours »)",
   pause: "Arrêter le parcours en cours",
   show_zones: "Afficher la calibration",
   cheatsheet: "Afficher les raccourcis",
@@ -40,7 +40,7 @@ const HOTKEY_LABELS = {
   calibrate_rows: "Lignes de « mes ventes » (×2)",
   calibrate_button: "Bouton « Mettre en vente »",
   calibrate_name: "Nom de l'objet (×2)",
-  calibrate_mine: "Ton prix (secours) (×2)",
+  calibrate_mine: "Prix actuel (secours) (×2)",
 };
 const HK_GROUPS = {
   "hk-sell": ["sell", "sell_all", "optimize"],
@@ -53,7 +53,7 @@ const ZONES = [
   ["anchor", "Repère HDV", "calibrate_anchor"], ["table", "Tableau des prix", "calibrate_table"],
   ["qty", "Quantité", "calibrate_qty"], ["avg", "Prix moyen", "calibrate_avg"],
   ["price_field", "Champ « Prix du lot »", "calibrate_field"], ["sell_button", "Bouton « Mettre en vente »", "calibrate_button"],
-  ["count", "Compteur de lots", "calibrate_count"], ["mine", "Ton prix", "calibrate_mine"],
+  ["count", "Compteur de lots", "calibrate_count"], ["mine", "Prix actuel", "calibrate_mine"],
   ["modify_button", "Bouton « Modifier »", "calibrate_modify"], ["rows", "Lignes de mes ventes", "calibrate_rows"],
   ["name", "Nom de l'objet", "calibrate_name"],
 ];
@@ -200,7 +200,7 @@ function comboFromEvent(e) {
 async function startCapture(name, btn) {
   if (capturing) return;
   capturing = { name, btn };
-  btn.textContent = "Appuie…";
+  btn.textContent = "En attente…";
   btn.classList.add("capturing");
   await invoke("hotkey_capture", { name, combo: null });
 }
@@ -362,8 +362,8 @@ const QUICK = [
   ["sell", "Vendre", "Juste sous le moins cher, ou met à jour la vente sélectionnée."],
   ["optimize", "Meilleur lot", "Choisit le lot au prix par objet le plus haut."],
   ["sell_all", "Tout vendre", "Répète la mise en vente tant que c'est sûr."],
-  ["relist", "Remettre une vente", "Passe ta vente sélectionnée sous le moins cher."],
-  ["relist_all", "Toute la liste", "Parcourt toutes tes ventes une à une."],
+  ["relist", "Remettre une vente", "Repasse la vente sélectionnée sous le prix le plus bas."],
+  ["relist_all", "Toute la liste", "Parcourt toutes les ventes en cours une à une."],
 ];
 function renderQuick() {
   const hk = cfg.HOTKEYS || {};
@@ -411,12 +411,12 @@ function renderChanges(r) {
 }
 
 function showReading(p) {
-  let html = `<p class="sub">${esc(p.at)} · lecture ${esc(p.engine || "?")} · quantité ${p.selected ?? "non lue"} · prix moyen ${p.avg ? fmt(p.avg) : "non lu"}${p.mine != null ? " · ton prix " + fmt(p.mine) : ""}${p.listed ? ` · ${p.listed[0]}/${p.listed[1]} lots` : ""}</p>`;
+  let html = `<p class="sub">${esc(p.at)} · lecture ${esc(p.engine || "?")} · quantité ${p.selected ?? "non lue"} · prix moyen ${p.avg ? fmt(p.avg) : "non lu"}${p.mine != null ? " · prix actuel " + fmt(p.mine) : ""}${p.listed ? ` · ${p.listed[0]}/${p.listed[1]} lots` : ""}</p>`;
   if (p.rows.length) {
-    html += `<div class="table-wrap"><table class="data"><tr><th>Lot</th><th class="num">Moins cher</th><th class="num">Confiance</th><th class="num">Ton prix</th></tr>`;
+    html += `<div class="table-wrap"><table class="data"><tr><th>Lot</th><th class="num">Moins cher</th><th class="num">Confiance</th><th class="num">Prix proposé</th></tr>`;
     for (const r of p.rows) html += `<tr><td>${fmt(r.lot)}</td><td class="num">${fmt(r.value)}</td><td class="num">${r.confidence >= 0 ? r.confidence.toFixed(0) : "-"}</td><td class="num">${fmt(r.new)}${r.floor ? ` <span class="badge warn">plancher ${fmt(r.floor)}</span>` : ""}</td></tr>`;
     html += `</table></div>`;
-  } else html += `<p class="empty">Aucun prix lu : vérifie la calibration du tableau.</p>`;
+  } else html += `<p class="empty">Aucun prix lu : la calibration du tableau est à vérifier.</p>`;
   $("#reading").innerHTML = html;
   const body = $("#drawer-body");
   body.insertAdjacentHTML("beforeend", `<div class="bubble me">Lire l'écran · ${esc(p.at)}</div><div class="bubble">${html}</div>`);
@@ -515,7 +515,7 @@ $("#btn-read").onclick = () => {
 $("#drawer-close").onclick = () => $("#drawer").classList.remove("open");
 
 // ------------------------------------------------------------------ recherche
-const PAGE_NAMES = { home: "Accueil", prices: "Prix", sales: "Mes ventes", calibration: "Calibration", shortcuts: "Raccourcis", journal: "Journal", options: "Options" };
+const PAGE_NAMES = { home: "Accueil", prices: "Prix", sales: "Ventes en cours", calibration: "Calibration", shortcuts: "Raccourcis", journal: "Journal", options: "Options" };
 function searchIndex() {
   const out = Object.entries(PAGE_NAMES).map(([id, n]) => ({ label: n, where: "Page", page: id }));
   for (const f of $$(".page .field")) {

@@ -313,7 +313,7 @@ pub fn locate(screen_bgr: &Bgr, origin: (i32, i32), model: &Model) -> AutoCal {
     let screen = screen_bgr.to_gray();
     let Some((hx, hy, s, score)) = find_header(&screen, model) else {
         return AutoCal {
-            message: "HDV introuvable à l'écran : ouvre l'Hôtel de vente sur l'onglet « Vente », bien visible \
+            message: "HDV introuvable à l'écran : ouvrir l'Hôtel de vente sur l'onglet « Vente », bien visible \
                       (rien par-dessus). Fonctionne avec Dofus 3 en français."
                 .into(),
             ..Default::default()

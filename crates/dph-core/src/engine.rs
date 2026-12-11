@@ -389,7 +389,7 @@ impl PriceEngine {
                 drop(fp);
                 let step = (p.1 - first.1).abs();
                 if step < 10 {
-                    return Err("les 2 lignes sont trop proches : clique sur la 1re puis la 2e ligne".into());
+                    return Err("les 2 lignes sont trop proches : viser la 1re ligne, puis la 2e".into());
                 }
                 self.update_config(|c| {
                     c.relist_row = Some(vec![first.0, first.1]);
@@ -550,7 +550,7 @@ impl PriceEngine {
         let tag = "MAJ";
         let mut t0 = Instant::now();
         if cfg.table_region.is_none() || cfg.qty_region.is_none() {
-            return Ok(ActionResult::new(None, Level::Error, format!("[{tag}] Calibre d'abord le tableau et la quantité."))
+            return Ok(ActionResult::new(None, Level::Error, format!("[{tag}] Tableau et quantité à calibrer d'abord."))
                 .hint("Calibration manquante"));
         }
         if mine_regions(&cfg).is_empty() {
@@ -559,7 +559,7 @@ impl PriceEngine {
                 Level::Error,
                 format!("[{tag}] Champ « Prix du lot » non calibré ({}).", cfg.hotkeys["calibrate_field"]),
             )
-            .hint("Calibre Prix du lot"));
+            .hint("Prix du lot à calibrer"));
         }
         // Juste après un clic, quantité ou tableau peuvent être encore illisibles.
         let mut sr = ScreenRead::default();
@@ -593,10 +593,10 @@ impl PriceEngine {
             return Ok(ActionResult::new(
                 Some(lot),
                 Level::Error,
-                format!("[{tag}] Ton prix illisible (zone {}).", cfg.hotkeys["calibrate_mine"]),
+                format!("[{tag}] Prix actuel illisible (zone {}).", cfg.hotkeys["calibrate_mine"]),
             )
             .screen(&sr)
-            .hint("Ton prix illisible"));
+            .hint("Prix actuel illisible"));
         };
         let Some(top) = sr.prices.get(&lot).filter(|t| t.value.is_some()).cloned() else {
             return Ok(ActionResult::new(Some(lot), Level::Error, format!("[{tag}] Lot {lot} : aucun prix lu dans le tableau."))
@@ -612,13 +612,13 @@ impl PriceEngine {
                 return Ok(ActionResult::new(
                     Some(lot),
                     Level::Warn,
-                    format!("[{tag}] Lot {lot} | ton prix douteux (lectures : {detail}), ligne passée"),
+                    format!("[{tag}] Lot {lot} | prix actuel douteux (lectures : {detail}), ligne passée"),
                 )
                 .screen(&sr)
-                .hint("Ton prix douteux"));
+                .hint("Prix actuel douteux"));
             };
             if voted != mine_v {
-                eprintln!("[Champ] Ton prix relu : {voted} (lecture rapide {mine_v} ; lectures : {detail}).");
+                eprintln!("[Champ] Prix actuel relu : {voted} (lecture rapide {mine_v} ; lectures : {detail}).");
                 if cfg.fast_digits {
                     if let Some(img) = ocr.mine_field_image(&cfg, 4)? {
                         ocr.digits.lock().unwrap().correct(&img, &voted.to_string());
@@ -628,13 +628,13 @@ impl PriceEngine {
                 mine_v = voted;
             }
         }
-        let head = format!("[{tag}] Lot {lot} | ton prix {mine_v} | moins cher {top_v}");
+        let head = format!("[{tag}] Lot {lot} | prix actuel {mine_v} | moins cher {top_v}");
         self.row_ctx.lock().unwrap().old = Some(mine_v);
         if key.is_some() && mine.confidence >= cfg.min_confidence {
             self.my_prices.add(key.as_deref(), lot, Some(mine_v), true, None); // une de tes ventes est à ce prix
         }
         if top_v >= mine_v {
-            let msg = if top_v == mine_v { "déjà le moins cher" } else { "ton prix est déjà plus bas" };
+            let msg = if top_v == mine_v { "déjà le moins cher" } else { "le prix actuel est déjà plus bas" };
             self.log("observe", Some(lot), Some(lot), Some(&top), Some(mine_v), "cheapest", &cfg);
             return Ok(ActionResult::new(Some(lot), Level::Ok, format!("{head} | {msg}, rien à faire"))
                 .screen(&sr)
@@ -654,7 +654,7 @@ impl PriceEngine {
             let fp = fp.unwrap();
             if cfg.floor_mode == "keep" {
                 self.log("observe", Some(lot), Some(lot), Some(&top), Some(mine_v), "floor_keep", &cfg);
-                return Ok(ActionResult::new(Some(lot), Level::Ok, format!("{head} | sous le plancher ({fp}) : ton prix gardé, rien à faire"))
+                return Ok(ActionResult::new(Some(lot), Level::Ok, format!("{head} | sous le plancher ({fp}) : prix actuel conservé, rien à faire"))
                     .screen(&sr)
                     .price(Some(mine_v))
                     .hint("Plancher : prix gardé")
@@ -671,7 +671,7 @@ impl PriceEngine {
             }
         }
         let mut problems: Vec<String> = Vec::new();
-        for (name, r) in [("tableau", &top), ("ton prix", &mine)] {
+        for (name, r) in [("tableau", &top), ("prix actuel", &mine)] {
             if r.confidence < cfg.min_confidence {
                 problems.push(format!("confiance OCR {name} {} < {}", fmt0(r.confidence), fmt0(cfg.min_confidence)));
             }
@@ -693,7 +693,7 @@ impl PriceEngine {
         }
         let mut prefix = format!(
             "{head} -> {new_p}{}{}",
-            if own { " (aligné sur ton autre vente)" } else { "" },
+            if own { " (aligné sur l'autre vente en cours)" } else { "" },
             if floored { format!(" (plancher {} du prix moyen {})", pct0(cfg.floor_ratio), opt(sr.avg)) } else { String::new() }
         );
         if !problems.is_empty() && cfg.relist_force_suspect && !problems.iter().any(|p| p.starts_with("confiance OCR")) {
@@ -715,7 +715,7 @@ impl PriceEngine {
             *self.pending.lock().unwrap() = Some((-lot, new_p, t_now)); // lot négatif : pas F1
             self.game.input_price(new_p, &cfg, false, false)?;
             self.log("read", Some(lot), Some(lot), Some(&top), Some(new_p), "relist_suspect", &cfg);
-            let more = if auto { String::new() } else { format!(" Ré-appuie dans {}s pour forcer.", fmt0(cfg.confirm_window)) };
+            let more = if auto { String::new() } else { format!(" Appuyer à nouveau dans les {} s pour forcer.", fmt0(cfg.confirm_window)) };
             return Ok(ActionResult::new(Some(lot), Level::Warn, format!("{prefix} | SUSPECT ({}). Copié seulement.{more}", problems.join("; ")))
                 .screen(&sr)
                 .price(Some(new_p))
@@ -754,7 +754,7 @@ impl PriceEngine {
             return Ok(ActionResult::new(
                 Some(lot),
                 Level::Warn,
-                format!("{prefix} | fenêtre « Confirmer la mise en vente » toujours ouverte après Entrée : valide-la à la main"),
+                format!("{prefix} | fenêtre « Confirmer la mise en vente » toujours ouverte après Entrée : validation manuelle nécessaire"),
             )
             .screen(&sr)
             .price(Some(new_p))
@@ -951,13 +951,13 @@ impl PriceEngine {
             return Ok(ActionResult::new(
                 None,
                 Level::Warn,
-                format!("[MAJ] Mode boucle désactivé (interrupteur « toute la liste » ou RELIST_AUTO). Utilise {} ligne par ligne.", cfg.hotkeys["relist"]),
+                format!("[MAJ] Mode boucle désactivé (interrupteur « toute la liste » ou RELIST_AUTO). Utiliser {} ligne par ligne.", cfg.hotkeys["relist"]),
             )
             .hint("Boucle désactivée"));
         }
         let Some((x0, y0)) = point(&cfg.relist_row).filter(|_| cfg.relist_step > 0) else {
             return Ok(ActionResult::new(None, Level::Error, format!("[MAJ] Lignes non calibrées ({} ×2).", cfg.hotkeys["calibrate_rows"]))
-                .hint("Calibre les lignes"));
+                .hint("Lignes à calibrer"));
         };
         let step = cfg.relist_step as i32;
         let bx = (x0 - 80, y0 - step / 2, 260, step * cfg.relist_rows as i32);
@@ -1134,7 +1134,7 @@ impl PriceEngine {
                                 "la barre de défilement n'est pas en bas".into()
                             };
                             stop = format!(
-                                "défilement bloqué : la liste ne descend plus, {more}. Relance Ctrl+F3 avec la souris sur la dernière ligne traitée"
+                                "défilement bloqué : la liste ne descend plus, {more}. relancer Ctrl+F3 avec la souris sur la dernière ligne traitée"
                             );
                             return Ok(());
                         }
@@ -1365,7 +1365,7 @@ impl PriceEngine {
         let tag = if optimize { "OPT" } else { "VENTE" };
         if cfg.table_region.is_none() {
             return Ok(ActionResult::new(None, Level::Error, format!("Tableau non calibré ({} ×2).", cfg.hotkeys["calibrate_table"]))
-                .hint("Calibre le tableau"));
+                .hint("Tableau à calibrer"));
         }
         let sr = match screen {
             Some(s) => s,
@@ -1387,18 +1387,18 @@ impl PriceEngine {
                 return Ok(ActionResult::new(
                     Some(lot),
                     Level::Warn,
-                    format!("[{tag}] Meilleur lot : {lot} (quantité affichée : {s}). Change la quantité puis ré-appuie."),
+                    format!("[{tag}] Meilleur lot : {lot} (quantité affichée : {s}). Sélectionner cette quantité, puis appuyer à nouveau."),
                 )
                 .screen(&sr)
                 .price(new_p)
-                .hint(format!("Choisis quantité {lot}")));
+                .hint(format!("Quantité {lot} à sélectionner")));
             }
             lot
         } else {
             if cfg.qty_region.is_none() {
                 return Ok(ActionResult::new(None, Level::Error, format!("Zone Quantité non calibrée ({} ×2).", cfg.hotkeys["calibrate_qty"]))
                     .screen(&sr)
-                    .hint("Calibre la quantité"));
+                    .hint("Quantité à calibrer"));
             }
             let Some(s) = sel else {
                 return Ok(ActionResult::new(None, Level::Error, format!("[{tag}] Quantité illisible (lu : {:?}).", sr.selected_raw))
@@ -1457,7 +1457,7 @@ impl PriceEngine {
         }
         let prefix = format!(
             "[{tag}] Lot {lot} | Lu: {rv} -> {new_p}{}{}",
-            if own { " (ton prix)" } else { "" },
+            if own { " (prix déjà en vente)" } else { "" },
             if floored { format!(" (plancher {} du prix moyen {})", pct0(cfg.floor_ratio), opt(sr.avg)) } else { String::new() }
         );
         let t_now = now();
@@ -1469,11 +1469,11 @@ impl PriceEngine {
             return Ok(ActionResult::new(
                 Some(lot),
                 Level::Warn,
-                format!("{prefix} | SUSPECT ({}). Copié seulement. Ré-appuie dans {}s pour forcer.", problems.join("; "), fmt0(cfg.confirm_window)),
+                format!("{prefix} | SUSPECT ({}). Copié seulement. Appuyer à nouveau dans les {} s pour forcer.", problems.join("; "), fmt0(cfg.confirm_window)),
             )
             .screen(&sr)
             .price(Some(new_p))
-            .hint("Suspect — ré-appuie pour forcer"));
+            .hint("Suspect : appuyer à nouveau pour forcer"));
         }
         *self.pending.lock().unwrap() = None;
         let paste = cfg.auto_paste || forced || force_validate;

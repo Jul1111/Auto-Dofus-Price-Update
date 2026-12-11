@@ -593,7 +593,7 @@ impl Ocr {
     fn tess(&self) -> Result<&Tesseract> {
         self.tesseract
             .as_ref()
-            .ok_or_else(|| crate::Error::Tesseract("Tesseract introuvable : installe-le (version 5 ou plus)".into()))
+            .ok_or_else(|| crate::Error::Tesseract("Tesseract introuvable : installer la version 5 ou plus".into()))
     }
 
     pub fn stats(&self, e: OcrEngine) -> usize {

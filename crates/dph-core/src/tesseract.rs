@@ -102,7 +102,7 @@ impl Tesseract {
         }
         let pick = good.into_iter().next().or_else(|| candidates.into_iter().find(|c| c.1.is_some()));
         let Some((cmd, ver, origin)) = pick else {
-            return Err("Tesseract introuvable. Installe-le (version 5 ou plus) ou corrige TESSERACT_CMD \
+            return Err("Tesseract introuvable. Installer Tesseract (version 5 ou plus) ou corriger TESSERACT_CMD \
                         dans dofus_price_helper_config.json."
                 .into());
         };
@@ -111,7 +111,7 @@ impl Tesseract {
             None => format!("Tesseract ({origin})"),
         };
         let warn = ver.filter(|v| *v < MIN_TESSERACT).map(|(a, b)| {
-            format!("Tesseract {a}.{b} est ancien : installe la version 5 ou plus (lectures moins fiables).")
+            format!("Tesseract {a}.{b} est ancien : la version 5 ou plus est recommandée (lectures plus fiables).")
         });
         Ok((Tesseract { cmd, used }, warn))
     }

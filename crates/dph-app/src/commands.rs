@@ -188,7 +188,7 @@ pub fn hotkey_problem(name: &str, combo: &str, hotkeys: &indexmap::IndexMap<Stri
             || ["insert", "home", "page up", "page down", "pause", "scroll lock"].contains(&k)
     };
     if parts.len() == 1 && !solo(combo) {
-        return Some("touche seule trop courante (elle se déclencherait en écrivant) : ajoute Ctrl, Alt ou Maj".into());
+        return Some("touche seule trop courante (elle se déclencherait en écrivant) : ajouter Ctrl, Alt ou Maj".into());
     }
     if let Some((other, _)) = hotkeys.iter().find(|(n, c)| n.as_str() != name && c.as_str() == combo) {
         return Some(format!("déjà utilisé par « {other} »"));

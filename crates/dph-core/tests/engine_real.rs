@@ -94,7 +94,7 @@ fn second_press_on_own_price_keeps_it() {
     e.my_prices.add(None, 1, Some(35), true, None);
     let r = e.sell(false);
     assert_eq!(r.new_price, Some(35), "{}", r.message);
-    assert!(r.message.contains("(ton prix)"));
+    assert!(r.message.contains("(prix déjà en vente)"));
 }
 
 #[test]
@@ -114,7 +114,7 @@ fn relist_never_validates_a_wrong_field() {
     let Some((e, input, _dir)) = engine("hdv_mesventes.png", cfg) else { return };
     let r = e.relist();
     assert_eq!(r.level, Level::Warn, "{}", r.message);
-    assert!(r.message.contains("ton prix 774 | moins cher 760 -> 759"), "{}", r.message);
+    assert!(r.message.contains("prix actuel 774 | moins cher 760 -> 759"), "{}", r.message);
     assert!(r.message.contains("PAS modifié"), "{}", r.message);
     assert!(!input.events.lock().unwrap().iter().any(|e| e == "click (300, 380)"));
 }
@@ -124,5 +124,5 @@ fn missing_calibration_is_explained() {
     let Some((e, _i, _d)) = engine("hdv_vente.png", Config::default()) else { return };
     let r = e.sell(false);
     assert_eq!(r.level, Level::Error);
-    assert_eq!(r.hint, "Calibre le tableau");
+    assert_eq!(r.hint, "Tableau à calibrer");
 }

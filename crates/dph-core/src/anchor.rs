@@ -68,17 +68,17 @@ pub fn zone_hint(name: &str, r: Region) -> Option<String> {
     let (_, _, w, h) = r;
     if ["qty", "avg", "count", "mine"].contains(&name) && h < 18 {
         return Some(format!(
-            "zone haute de {h} px seulement : les chiffres risquent d'être coupés, ajoute de la marge en haut et en bas"
+            "zone haute de {h} px seulement : les chiffres risquent d'être coupés : prévoir de la marge en haut et en bas"
         ));
     }
     if ["avg", "count"].contains(&name) && w < 40 {
-        return Some(format!("zone large de {w} px seulement : prends tout le nombre avec de la marge"));
+        return Some(format!("zone large de {w} px seulement : la zone doit contenir tout le nombre, avec de la marge"));
     }
     if name == "count" && w < 70 {
-        return Some("prends toute la ligne « 21/100 lots en vente »".into());
+        return Some("la zone doit contenir toute la ligne « 21/100 lots en vente »".into());
     }
     if name == "anchor" && (w < 80 || h < 14) {
-        return Some("prends tout le titre « Hôtel de vente » (et un peu de la barre autour)".into());
+        return Some("la zone doit contenir tout le titre « Hôtel de vente » (et un peu de la barre autour)".into());
     }
     if name == "table" && h < 60 {
         return Some("le tableau doit couvrir les 4 lignes (lot 1 à lot 1000)".into());

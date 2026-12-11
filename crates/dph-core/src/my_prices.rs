@@ -68,7 +68,7 @@ impl Inner {
         let tmp = p.with_extension("tmp");
         let res = std::fs::write(&tmp, serde_json::to_string(data).unwrap()).and_then(|_| std::fs::rename(&tmp, p));
         if let Err(e) = res {
-            eprintln!("[Tes prix] Sauvegarde impossible : {e}");
+            eprintln!("[Prix en vente] Sauvegarde impossible : {e}");
         }
     }
 }

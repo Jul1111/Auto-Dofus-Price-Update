@@ -271,7 +271,7 @@ fn run_job(h: &AppHandle, engine: &PriceEngine, action: &str) {
         let (st, r) = engine.calibrate_rect(name, None);
         let label = zone_label(name);
         if st == "first" {
-            emit_log(h, "cal", format!("[Calibration] {label} : coin 1 = ({}, {}). Souris sur le coin opposé, puis ré-appuie.", r.0, r.1));
+            emit_log(h, "cal", format!("[Calibration] {label} : coin 1 = ({}, {}). Placer la souris sur le coin opposé, puis appuyer à nouveau.", r.0, r.1));
         } else {
             emit_log(h, "ok", format!("[Calibration] {label} = {} × {} à ({}, {}).", r.2, r.3, r.0, r.1));
             let hint = anchor::zone_hint(name, r).or_else(|| anchor::cut_text_hint(engine.game.ocr.screen.as_ref(), name, Some(r)));
@@ -340,7 +340,7 @@ fn run_job(h: &AppHandle, engine: &PriceEngine, action: &str) {
         "calibrate_button" => point("sell_button"),
         "calibrate_modify" => point("modify_button"),
         "calibrate_rows" => match engine.calibrate_rows(None) {
-            Ok(("first", p, _)) => emit_log(h, "cal", format!("[Calibration] Lignes : 1re ligne en ({}, {}). Souris sur la 2e ligne, puis ré-appuie.", p.0, p.1)),
+            Ok(("first", p, _)) => emit_log(h, "cal", format!("[Calibration] Lignes : 1re ligne en ({}, {}). Placer la souris sur la 2e ligne, puis appuyer à nouveau.", p.0, p.1)),
             Ok((_, p, step)) => {
                 emit_log(h, "ok", format!("[Calibration] Lignes : 1re en ({}, {}), hauteur {step} px.", p.0, p.1));
                 let _ = h.emit("config", serde_json::to_value(engine.config()).unwrap_or(Value::Null));
@@ -360,7 +360,7 @@ pub fn zone_label(name: &str) -> &'static str {
         "qty" => "Quantité",
         "avg" => "Prix moyen",
         "count" => "Compteur",
-        "mine" => "Ton prix",
+        "mine" => "Prix actuel",
         "anchor" => "Repère HDV",
         "name" => "Nom",
         "price_field" => "Champ « Prix du lot »",
