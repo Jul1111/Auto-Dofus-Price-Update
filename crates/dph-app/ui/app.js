@@ -62,12 +62,26 @@ const ACTION_NAMES = { sell: "Vendre", optimize: "Meilleur lot", sell_all: "Tout
 
 // ------------------------------------------------------------------ navigation
 function go(page) {
-  $$("#nav a").forEach((a) => a.classList.toggle("active", a.dataset.page === page));
+  $$("#nav a").forEach((a) => {
+    const on = a.dataset.page === page;
+    a.classList.toggle("active", on);
+    if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
   $$(".page").forEach((p) => p.classList.toggle("active", p.id === "page-" + page));
   $("main").scrollTop = 0;
   if (page === "journal") loadHistory();
 }
-$$("#nav a").forEach((a) => a.addEventListener("click", () => go(a.dataset.page)));
+$$("#nav a").forEach((a, i) => {
+  const name = a.querySelector("span").textContent;
+  a.href = "#" + a.dataset.page;
+  a.title = name + (i < 7 ? `  (Ctrl+${i + 1})` : "");
+  a.addEventListener("click", (e) => { e.preventDefault(); go(a.dataset.page); });
+});
+// Icônes décoratives hors de l'arbre d'accessibilité ; éléments « bouton » activables au clavier.
+$$("svg").forEach((s) => { s.setAttribute("aria-hidden", "true"); s.setAttribute("focusable", "false"); });
+$$('[role="button"]').forEach((el) => el.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.click(); }
+}));
 document.addEventListener("keydown", (e) => {
   if (capturing) return;
   if (e.ctrlKey && !e.altKey && /^Digit[1-7]$/.test(e.code)) {
@@ -86,6 +100,7 @@ $("#me").onclick = () => go("calibration");
 $("#quit").onclick = () => invoke("quit");
 $("#btn-journal").onclick = () => go("journal");
 $("#see-journal").onclick = () => go("journal");
+$("#go-shortcuts").onclick = () => go("shortcuts");
 $("#btn-hud").onclick = () => invoke("toggle_hud");
 
 // ------------------------------------------------------------------ apparence
@@ -508,11 +523,28 @@ async function refresh() {
 }
 
 // ------------------------------------------------------------------ tiroir de lecture
+let drawerReturn = null;
+function openDrawer() {
+  const d = $("#drawer");
+  if (!d.classList.contains("open")) drawerReturn = document.activeElement;
+  d.classList.add("open");
+  d.setAttribute("aria-hidden", "false");
+  d.inert = false;
+  $("#drawer-close").focus();
+}
+function closeDrawer() {
+  const d = $("#drawer");
+  if (!d.classList.contains("open")) return;
+  d.classList.remove("open");
+  d.setAttribute("aria-hidden", "true");
+  d.inert = true;
+  if (drawerReturn && drawerReturn.focus) drawerReturn.focus();
+}
 $("#btn-read").onclick = () => {
-  $("#drawer").classList.add("open");
+  openDrawer();
   invoke("run_action", { action: "read_test" });
 };
-$("#drawer-close").onclick = () => $("#drawer").classList.remove("open");
+$("#drawer-close").onclick = closeDrawer;
 
 // ------------------------------------------------------------------ recherche
 const PAGE_NAMES = { home: "Accueil", prices: "Prix", sales: "Ventes en cours", calibration: "Calibration", shortcuts: "Raccourcis", journal: "Journal", options: "Options" };
@@ -579,7 +611,7 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     $("#search").focus();
   }
-  if (e.key === "Escape") $("#drawer").classList.remove("open");
+  if (e.key === "Escape") closeDrawer();
 });
 
 (async function init() {

@@ -20,34 +20,34 @@
       </div>
       <div class="drag" data-tauri-drag-region></div>
       <button class="pill-btn" id="btn-read" title="Lire l'HDV sans rien toucher"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 12h10"/></svg><span>Lire l'écran</span></button>
-      <button class="icon-btn opt" id="btn-journal" title="Journal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button>
-      <button class="icon-btn opt" id="btn-hud" title="HUD par-dessus le jeu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5z"/><path d="M2 16l10 5 10-5"/></svg></button>
+      <button class="icon-btn" id="btn-journal" title="Journal" aria-label="Ouvrir le journal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg></button>
+      <button class="icon-btn opt" id="btn-hud" title="HUD par-dessus le jeu" aria-label="Afficher ou masquer le HUD"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5z"/><path d="M2 16l10 5 10-5"/></svg></button>
       <div class="wc">
-        <button id="wc-min" title="Réduire"><svg viewBox="0 0 16 16"><path d="M3 8h10" stroke="currentColor" stroke-width="1.2"/></svg></button>
-        <button id="wc-max" title="Agrandir"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
-        <button id="wc-close" class="close" title="Fermer"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.2"/></svg></button>
+        <button id="wc-min" title="Réduire" aria-label="Réduire"><svg viewBox="0 0 16 16"><path d="M3 8h10" stroke="currentColor" stroke-width="1.2"/></svg></button>
+        <button id="wc-max" title="Agrandir" aria-label="Agrandir"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
+        <button id="wc-close" class="close" title="Fermer" aria-label="Fermer la fenêtre"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.2"/></svg></button>
       </div>
     </div>
   </header>
 
   <div class="shell">
-    <nav class="side glass" id="nav">
+    <nav class="side glass" id="nav" aria-label="Navigation principale">
       <h6>Général</h6>
       <a data-page="home" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Accueil</span></a>
       <a data-page="prices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>Prix</span></a>
       <a data-page="sales"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg><span>Ventes en cours</span></a>
       <h6>Outils</h6>
       <a data-page="calibration"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span>Calibration</span></a>
-      <a data-page="shortcuts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M7 14h10"/></svg><span>Raccourcis</span></a>
-      <a data-page="journal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span>Journal</span></a>
+      <a data-page="shortcuts" class="extra"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M7 14h10"/></svg><span>Raccourcis</span></a>
+      <a data-page="journal" class="extra"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span>Journal</span></a>
       <h6>Réglages</h6>
       <div class="row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5z"/><path d="M2 16l10 5 10-5"/></svg><span>HUD</span><label class="switch"><input type="checkbox" data-key="HUD"><span></span></label></div>
       <div class="row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg><span>Pause</span><label class="switch"><input type="checkbox" id="pause-switch"><span></span></label></div>
       <a data-page="options"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Options</span></a>
       <div class="spacer"></div>
       <hr>
-      <div class="me" id="me" title="Profil actif (multi-compte)"><div class="av" id="me-av">P</div><div><b id="profile-name">Principal</b><small id="me-sub">Profil actif</small></div></div>
-      <div class="quit" id="quit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>Quitter</span></div>
+      <div class="me" id="me" title="Profil actif (multi-compte)" role="button" tabindex="0"><div class="av" id="me-av">P</div><div><b id="profile-name">Principal</b><small id="me-sub">Profil actif</small></div></div>
+      <div class="quit" id="quit" role="button" tabindex="0" title="Quitter l'application"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>Quitter</span></div>
     </nav>
 
     <main>
@@ -57,7 +57,7 @@
 
         <div class="hero glass">
           <div class="copy">
-            <h2>L'assistant de prix pour l'Hôtel de vente</h2>
+            <h1>L'assistant de prix pour l'Hôtel de vente</h1>
             <p>Le prix le plus bas est lu, un prix juste en dessous est calculé et « Prix du lot » est rempli automatiquement. Il suffit d'ouvrir l'HDV dans le jeu et d'utiliser les raccourcis.</p>
             <div class="actions">
               <button class="ghost-btn" data-action="calibrate_auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></svg>Calibrer automatiquement</button>
@@ -233,7 +233,8 @@
 
       <!-- ============================================================ OPTIONS -->
       <section class="page" id="page-options">
-        <div class="page-head"><div><h1>Options</h1><p>Apparence, HUD et comportement de l'outil.</p></div></div>
+        <div class="page-head"><div><h1>Options</h1><p>Apparence, HUD et comportement de l'outil.</p></div>
+          <div class="actions"><button class="btn small" id="go-shortcuts">Raccourcis clavier</button></div></div>
         <div class="grid">
           <div class="card glass">
             <h2>Apparence</h2>
@@ -271,12 +272,12 @@
     </main>
   </div>
 
-  <aside class="drawer glass" id="drawer">
-    <header><b>Lecture de l'HDV</b><div class="actions"><button class="btn small" data-action="read_test">Relire</button><button class="icon-btn" id="drawer-close" title="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></header>
+  <aside class="drawer glass" id="drawer" role="dialog" aria-label="Lecture de l'HDV" aria-hidden="true" inert>
+    <header><b>Lecture de l'HDV</b><div class="actions"><button class="btn small" data-action="read_test">Relire</button><button class="icon-btn" id="drawer-close" title="Fermer" aria-label="Fermer le panneau de lecture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></header>
     <div class="body" id="drawer-body"><div class="bubble">Lit le tableau, la quantité, le prix moyen et le prix actuel, <b>sans rien toucher dans le jeu</b>. Pratique pour vérifier la calibration.</div></div>
   </aside>
 
-  <div id="toasts"></div>
+  <div id="toasts" role="status" aria-live="polite"></div>
   <script src="app.js"></script>
 </body>
 </html>
