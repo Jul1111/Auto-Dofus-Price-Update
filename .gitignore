@@ -20,3 +20,6 @@ rapports/
 dofus_relist_runs.json
 journaux/
 sauvegardes/
+
+# Rust
+/target/

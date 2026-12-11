@@ -1,0 +1,18 @@
+//! Moteur de Dofus Price Helper, partagé par l'interface et la ligne de commande.
+//!
+//! Lecture de l'Hôtel de Vente (onglet Vente) : tableau « ACTUELLEMENT EN VENTE » (colonnes
+//! Lot + Prix), menu « Quantité », prix moyen, champ « Prix du lot ». Calcul du prix, puis
+//! saisie (collage Ctrl+V) et validation.
+
+pub mod config;
+pub mod digits;
+pub mod error;
+pub mod img;
+pub mod ocr;
+pub mod paths;
+pub mod pricing;
+pub mod screen;
+pub mod tesseract;
+
+pub use config::Config;
+pub use error::{Error, Result};

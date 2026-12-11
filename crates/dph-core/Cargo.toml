@@ -1,0 +1,23 @@
+[package]
+name = "dph-core"
+description = "Moteur de Dofus Price Helper : lecture de l'HDV, calcul du prix, saisie"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+regex = "1"
+sha1 = "0.10"
+hex = "0.4"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+csv = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+thiserror = "2"
+indexmap = { version = "2", features = ["serde"] }
+rustfft = "6"
+tempfile = "3"
+
+[dev-dependencies]
