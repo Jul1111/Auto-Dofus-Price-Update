@@ -1,15 +1,20 @@
 # Version Rust (Tauri 2) : tests du moteur, puis installeur Windows (NSIS) et zip portable,
-# Tesseract inclus. N'interfère pas avec la version Python (build-exe.yml).
-# - Pull request vers main touchant crates/ : tests + construction ; installeur et zip
-#   téléchargeables dans l'onglet « Actions » (artefact « DofusPriceHelper-Rust », 14 jours).
+# Tesseract inclus. Installeur et zip téléchargeables dans l'onglet « Actions »
+# (artefact « DofusPriceHelper-Rust », 14 jours).
+# - À chaque push sur la branche version-rust, et sur les pull requests vers cette branche.
 # - Lancement à la main possible (workflow_dispatch).
 name: Version Rust (Tauri)
 
 on:
+  push:
+    branches: [version-rust]
   pull_request:
-    branches: [main]
-    paths: ["crates/**", "Cargo.toml", "Cargo.lock", "modele_hdv/**", "tests/fixtures/**", ".github/workflows/build-rust.yml"]
+    branches: [version-rust]
   workflow_dispatch:
+
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: true
 
 # Lecture seule : le job compile et publie un artefact, il n'écrit rien dans le dépôt.
 permissions:

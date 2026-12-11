@@ -1,9 +1,0 @@
-Captures d'écran (dossier img/) utilisées par README.md et docs/INTERFACE.md.
-
-Elles sont générées par tools/readme_shots.py : la vraie interface, lancée avec des données
-d'exemple (vos réglages ne sont ni lus ni modifiés), capturée sans prendre le focus du jeu.
-
-  python tools/readme_shots.py --version vX.Y.Z
-
-Le script réécrit les images de docs/img sous les mêmes noms : README.md et INTERFACE.md
-n'ont pas à changer.

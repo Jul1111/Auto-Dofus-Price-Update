@@ -4,24 +4,8 @@ dofus_price_history*.csv
 captures/
 *.tmp
 
-# Python
-venv/
-.venv/
-__pycache__/
-*.pyc
-.pytest_cache/
-build/
-dist/
-*.spec
-digit_templates*.npz
-hdv_anchor*.png
-dofus_my_prices.json
-rapports/
-dofus_relist_runs.json
-journaux/
-sauvegardes/
-
 # Rust
 /target/
 /crates/dph-app/tesseract/
 /crates/dph-app/gen/
+/dist/
