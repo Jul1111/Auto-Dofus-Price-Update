@@ -81,20 +81,20 @@ document.addEventListener("keydown", (e) => {
 $("#wc-min").onclick = () => win.minimize();
 $("#wc-max").onclick = () => win.toggleMaximize();
 $("#wc-close").onclick = () => win.close();
-$(".titlebar .drag").addEventListener("dblclick", () => win.toggleMaximize());
-$("#profile-chip").onclick = () => go("calibration");
+$(".topbar .drag").addEventListener("dblclick", () => win.toggleMaximize());
+$("#me").onclick = () => go("calibration");
+$("#quit").onclick = () => invoke("quit");
+$("#btn-journal").onclick = () => go("journal");
+$("#see-journal").onclick = () => go("journal");
+$("#btn-hud").onclick = () => invoke("toggle_hud");
 
 // ------------------------------------------------------------------ apparence
-const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
 function applyLook() {
-  const theme = cfg.THEME === "system" ? (darkQuery.matches ? "dark" : "light") : (cfg.THEME || "dark");
-  document.documentElement.dataset.theme = theme;
   const accent = ACCENTS[cfg.ACCENT] || ACCENTS.blue;
   document.documentElement.style.setProperty("--accent", accent);
   document.body.style.setProperty("--glass-alpha", String((cfg.GLASS_OPACITY ?? 0.6) * 0.6));
   document.body.classList.toggle("no-anim", cfg.ANIMATIONS === false);
 }
-darkQuery.addEventListener("change", applyLook);
 function setGlass(mode) {
   document.body.classList.toggle("no-glass", mode === "none");
 }
@@ -253,14 +253,17 @@ $("#hk-reset").onclick = async () => {
   toast("Raccourcis par défaut rétablis.", "ok");
 };
 let paused = false;
-$("#hk-pause").onclick = async () => {
-  paused = !paused;
+async function setPaused(v) {
+  paused = v;
   await invoke("set_paused", { paused });
   renderPaused();
-};
+}
+$("#hk-pause").onclick = () => setPaused(!paused);
+$("#pause-switch").onchange = (e) => setPaused(e.target.checked);
 function renderPaused() {
   $("#hk-pause").textContent = paused ? "Réactiver" : "Mettre en pause";
-  $("#side-state").innerHTML = paused ? "<b>En pause</b><br><span>Raccourcis désactivés</span>" : "<b>Prêt</b><br><span>Raccourcis actifs</span>";
+  $("#pause-switch").checked = paused;
+  $("#me-sub").textContent = paused ? "Raccourcis en pause" : "Profil actif";
 }
 
 // ------------------------------------------------------------------ calibration & profils
@@ -278,7 +281,8 @@ function renderZones() {
 function renderProfiles() {
   const sel = $("#profile-select");
   sel.innerHTML = (snapshot.profiles || []).map((p) => `<option ${p === cfg.PROFILE ? "selected" : ""}>${esc(p)}</option>`).join("");
-  $("#profile-name").textContent = cfg.PROFILE || "Défaut";
+  $("#profile-name").textContent = cfg.PROFILE || "Principal";
+  $("#me-av").textContent = (cfg.PROFILE || "P").trim().charAt(0).toUpperCase();
 }
 async function profileOp(op, name, newName) {
   try {
@@ -330,10 +334,59 @@ function showResult(p) {
   if (r.lot) html += `<span class="pill">Lot ${fmt(r.lot)}</span>`;
   html += `<div class="msg">${esc(ACTION_NAMES[p.action] || p.action)} · ${esc(p.at)} · ${esc(r.message)}</div></div>`;
   $("#last-result").innerHTML = html;
+  recent.unshift(p);
+  if (recent.length > 6) recent.pop();
+  renderRecent();
+  refreshStats();
   addLog({ at: p.at, level: lvl, text: r.message });
   for (const c of r.changes || []) addLog({ at: p.at, level: c.modified ? "ok" : "warn", text: "   " + changeText(c) });
   if (r.summary || (r.changes && r.changes.length)) renderChanges(r);
   if (lvl === "error" && document.hidden) toast(r.message, "error");
+}
+
+const recent = [];
+const PASTEL = { ok: "green", warn: "yellow", error: "red" };
+function renderRecent() {
+  if (!recent.length) return;
+  $("#recent").innerHTML = recent.map((p) => {
+    const r = p.result;
+    const title = r.new_price != null ? `${fmt(r.new_price)} k${r.lot ? " · lot " + fmt(r.lot) : ""}` : (r.hint || ACTION_NAMES[p.action] || p.action);
+    const badge = r.level === "ok" ? "OK" : r.level === "warn" ? "Attention" : "Erreur";
+    return `<div class="item pastel ${PASTEL[r.level] || "blue"}">
+      <div class="meta"><span>${esc(p.at)} · ${esc(ACTION_NAMES[p.action] || p.action)}</span><span class="badge ${r.level}">${badge}</span></div>
+      <b>${esc(title)}</b><p>${esc(r.message)}</p></div>`;
+  }).join("");
+}
+
+const QUICK = [
+  ["sell", "Vendre", "Juste sous le moins cher, ou met à jour la vente sélectionnée."],
+  ["optimize", "Meilleur lot", "Choisit le lot au prix par objet le plus haut."],
+  ["sell_all", "Tout vendre", "Répète la mise en vente tant que c'est sûr."],
+  ["relist", "Remettre une vente", "Passe ta vente sélectionnée sous le moins cher."],
+  ["relist_all", "Toute la liste", "Parcourt toutes tes ventes une à une."],
+];
+function renderQuick() {
+  const hk = cfg.HOTKEYS || {};
+  $("#quick").innerHTML = QUICK.map(([a, name, desc]) => {
+    const on = a !== "relist_all" || cfg.RELIST_AUTO;
+    return `<button class="item" data-quick="${a}">
+      <div class="meta"><kbd>${esc((hk[a] || "-").toUpperCase())}</kbd><span class="badge ${on ? "ok" : "off"}">${on ? "Actif" : "Désactivé"}</span></div>
+      <b>${esc(name)}</b><p>${esc(desc)}</p></button>`;
+  }).join("");
+  $$("[data-quick]").forEach((b) => (b.onclick = () => {
+    const a = b.dataset.quick;
+    if (a === "relist_all" && !cfg.RELIST_AUTO) return go("sales");
+    invoke("run_action", { action: a });
+  }));
+}
+
+async function refreshStats() {
+  const s = await invoke("stats");
+  if (!s) return;
+  $("#s-sold").textContent = fmt(s.sold);
+  $("#s-relist").textContent = fmt(s.relisted);
+  $("#s-kamas").textContent = s.kamas >= 1e6 ? (s.kamas / 1e6).toFixed(1).replace(".", ",") + " M" : fmt(s.kamas);
+  $("#s-fast").textContent = s.fast_pct == null ? "-" : s.fast_pct + " %";
 }
 
 function changeText(c) {
@@ -365,6 +418,9 @@ function showReading(p) {
     html += `</table></div>`;
   } else html += `<p class="empty">Aucun prix lu : vérifie la calibration du tableau.</p>`;
   $("#reading").innerHTML = html;
+  const body = $("#drawer-body");
+  body.insertAdjacentHTML("beforeend", `<div class="bubble me">Lire l'écran · ${esc(p.at)}</div><div class="bubble">${html}</div>`);
+  body.scrollTop = body.scrollHeight;
 }
 
 function showCalibration(p) {
@@ -382,8 +438,6 @@ function addLog(line) {
 }
 function renderLog() {
   const row = (l) => `<div class="l"><span class="t">${esc(l.at)}</span><span class="${esc(l.level)}">${esc(l.text)}</span></div>`;
-  const recent = logLines.slice(-8).reverse();
-  $("#home-log").innerHTML = recent.length ? recent.map(row).join("") : '<p class="empty">Le journal s\'affiche ici.</p>';
   $("#full-log").innerHTML = logLines.length ? logLines.slice().reverse().map(row).join("") : '<p class="empty">Rien pour l\'instant.</p>';
 }
 $("#log-clear").onclick = () => {
@@ -443,6 +497,7 @@ function render() {
   renderZones();
   renderProfiles();
   buildAccents();
+  renderQuick();
   preview();
 }
 
@@ -452,6 +507,81 @@ async function refresh() {
   render();
 }
 
+// ------------------------------------------------------------------ tiroir de lecture
+$("#btn-read").onclick = () => {
+  $("#drawer").classList.add("open");
+  invoke("run_action", { action: "read_test" });
+};
+$("#drawer-close").onclick = () => $("#drawer").classList.remove("open");
+
+// ------------------------------------------------------------------ recherche
+const PAGE_NAMES = { home: "Accueil", prices: "Prix", sales: "Mes ventes", calibration: "Calibration", shortcuts: "Raccourcis", journal: "Journal", options: "Options" };
+function searchIndex() {
+  const out = Object.entries(PAGE_NAMES).map(([id, n]) => ({ label: n, where: "Page", page: id }));
+  for (const f of $$(".page .field")) {
+    const lbl = f.querySelector(".lbl");
+    const label = (lbl.childNodes[0]?.textContent || lbl.textContent).trim();
+    const page = f.closest(".page").id.slice(5);
+    out.push({ label, where: PAGE_NAMES[page], page, el: f });
+  }
+  for (const v of Object.values(HOTKEY_LABELS)) out.push({ label: v, where: "Raccourcis", page: "shortcuts" });
+  return out;
+}
+const norm = (t) => t.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+let hits = [];
+let sel = 0;
+function runSearch() {
+  const q = norm($("#search").value.trim());
+  const box = $("#search-results");
+  if (!q) {
+    box.classList.remove("open");
+    return;
+  }
+  hits = searchIndex().filter((h) => norm(h.label).includes(q)).slice(0, 8);
+  sel = 0;
+  box.innerHTML = hits.length
+    ? hits.map((h, i) => `<a data-i="${i}" class="${i === 0 ? "sel" : ""}">${esc(h.label)}<small>${esc(h.where)}</small></a>`).join("")
+    : '<p class="empty" style="padding:8px 10px">Aucun résultat.</p>';
+  box.classList.add("open");
+  $$("a", box).forEach((a) => (a.onmousedown = () => pick(Number(a.dataset.i))));
+}
+function pick(i) {
+  const h = hits[i];
+  if (!h) return;
+  go(h.page);
+  $("#search").value = "";
+  $("#search-results").classList.remove("open");
+  $("#search").blur();
+  if (h.el) {
+    setTimeout(() => h.el.scrollIntoView({ block: "center", behavior: "smooth" }), 60);
+    h.el.classList.add("flash");
+    setTimeout(() => h.el.classList.remove("flash"), 1400);
+  }
+}
+$("#search").addEventListener("input", runSearch);
+$("#search").addEventListener("blur", () => setTimeout(() => $("#search-results").classList.remove("open"), 120));
+$("#search").addEventListener("keydown", (e) => {
+  const n = hits.length;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    sel = (sel + (e.key === "ArrowDown" ? 1 : n - 1)) % Math.max(n, 1);
+    $$("#search-results a").forEach((a, i) => a.classList.toggle("sel", i === sel));
+  } else if (e.key === "Enter") pick(sel);
+  else if (e.key === "Escape") {
+    $("#search").value = "";
+    runSearch();
+    $("#search").blur();
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (capturing) return;
+  if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === "f") {
+    e.preventDefault();
+    $("#search").focus();
+  }
+  if (e.key === "Escape") $("#drawer").classList.remove("open");
+});
+
 (async function init() {
   bindSettings();
   await refresh();
@@ -459,6 +589,8 @@ async function refresh() {
   paused = snapshot.paused;
   renderPaused();
   setBusy(snapshot.busy, null);
+  refreshStats();
+  setInterval(refreshStats, 15000);
   if (!snapshot.tesseract.ok || snapshot.tesseract.warn) {
     const w = $("#tess-warn");
     w.textContent = snapshot.tesseract.warn || "Tesseract introuvable.";

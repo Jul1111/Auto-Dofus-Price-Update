@@ -24,7 +24,7 @@ pub fn get_state(app: St) -> Value {
 #[tauri::command]
 pub fn set_config(app: St, patch: Map<String, Value>) -> Result<Value, String> {
     let hotkeys_changed = patch.contains_key("HOTKEYS");
-    let look_changed = ["THEME", "UI_STYLE", "GLASS_OPACITY"].iter().any(|k| patch.contains_key(*k));
+    let look_changed = ["UI_STYLE", "GLASS_OPACITY"].iter().any(|k| patch.contains_key(*k));
     let hud_changed = patch.contains_key("HUD") || patch.contains_key("HUD_POS");
     let window_changed = patch.contains_key("ALWAYS_ON_TOP") || patch.contains_key("TRAY");
     app.engine.update_config(|c| {
@@ -194,4 +194,44 @@ pub fn hotkey_problem(name: &str, combo: &str, hotkeys: &indexmap::IndexMap<Stri
         return Some(format!("déjà utilisé par « {other} »"));
     }
     None
+}
+
+/// Chiffres du jour pour l'accueil (d'après l'historique) + part des lectures rapides
+/// depuis le lancement.
+#[tauri::command]
+pub fn stats(app: St) -> Value {
+    use chrono::{Local, TimeZone};
+    use dph_core::ocr::OcrEngine;
+    let midnight = Local::now().date_naive().and_hms_opt(0, 0, 0).and_then(|d| Local.from_local_datetime(&d).single());
+    let since = midnight.map(|d| d.timestamp() as f64).unwrap_or(0.0);
+    let (mut sold, mut relisted, mut kamas) = (0i64, 0i64, 0i64);
+    if let Ok(mut rd) = csv::ReaderBuilder::new().flexible(true).from_path(paths::history_path()) {
+        let h: Vec<String> = rd.headers().map(|h| h.iter().map(String::from).collect()).unwrap_or_default();
+        let col = |n: &str| h.iter().position(|c| c == n);
+        let (ts, action, price, status) = (col("ts"), col("action"), col("new_price"), col("status"));
+        for r in rd.records().flatten() {
+            let get = |i: Option<usize>| i.and_then(|i| r.get(i)).unwrap_or("");
+            if get(ts).parse::<f64>().unwrap_or(0.0) < since {
+                continue;
+            }
+            let p = get(price).parse::<f64>().unwrap_or(0.0) as i64;
+            match get(action) {
+                "sell" | "copy" => {
+                    sold += 1;
+                    kamas += p;
+                }
+                "relist" if !["not_validated", "unconfirmed"].contains(&get(status)) => relisted += 1,
+                _ => {}
+            }
+        }
+    }
+    let ocr = &app.engine.game.ocr;
+    let (fast, slow) = (ocr.stats(OcrEngine::Digits), ocr.stats(OcrEngine::Tesseract));
+    let pct = if fast + slow > 0 { Some((fast * 100 / (fast + slow)) as i64) } else { None };
+    json!({ "sold": sold, "relisted": relisted, "kamas": kamas, "fast_pct": pct })
+}
+
+#[tauri::command]
+pub fn quit(h: AppHandle) {
+    h.exit(0);
 }

@@ -422,15 +422,11 @@ fn glass_mode(w: &WebviewWindow, cfg: &Config) -> &'static str {
     if cfg.ui_style != "glass" {
         return "none";
     }
-    let dark = match cfg.theme.as_str() {
-        "light" => Some(false),
-        "dark" => Some(true),
-        _ => None, // comme Windows
-    };
-    if apply_mica(w, dark).is_ok() {
+    // interface uniquement sombre
+    if apply_mica(w, Some(true)).is_ok() {
         return "mica";
     }
-    let tint = if dark == Some(false) { (245, 246, 250, 120) } else { (18, 20, 28, 120) };
+    let tint = (14, 15, 22, 110);
     if apply_acrylic(w, Some(tint)).is_ok() {
         return "acrylic";
     }

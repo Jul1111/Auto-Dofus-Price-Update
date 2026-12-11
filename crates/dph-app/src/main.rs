@@ -59,6 +59,8 @@ fn main() {
             commands::open_data_dir,
             commands::preview_price,
             commands::set_glass,
+            commands::stats,
+            commands::quit,
         ])
         .run(tauri::generate_context!())
         .expect("impossible de lancer l'interface");
