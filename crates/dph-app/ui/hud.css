@@ -1,28 +1,31 @@
-/* HUD : panneau translucide par-dessus le jeu. Les clics le traversent. */
-:root { --accent: #5b7cfa; --ok: #3ecf8e; --warn: #f2b134; --err: #f0616d; --fs: 12px; --op: .9; }
+/* HUD : panneau translucide par-dessus le jeu. Les clics le traversent.
+   Mêmes tokens que la fenêtre principale (tokens.css) ; --fs et --op sont réglés par hud.js
+   selon la taille et l'opacité choisies dans Options. Les dimensions sont en em pour suivre --fs. */
+:root { --fs: 12px; --op: .9; }
 html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none;
-  font: var(--fs)/1.35 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: #f2f4fa; }
+  font: var(--fs)/1.35 var(--font); color: var(--text); }
 body { display: flex; justify-content: flex-end; align-items: flex-start; padding: 6px; box-sizing: border-box; }
 .hud {
   display: flex; align-items: center; gap: .8em; max-width: 100%;
-  padding: .75em 1.1em; border-radius: 14px;
-  background: rgba(16, 18, 26, calc(var(--op) * .82));
-  border: 1px solid rgba(255, 255, 255, .12);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, .3);
-  backdrop-filter: blur(18px) saturate(140%);
-  transition: opacity .35s ease, transform .35s cubic-bezier(.2,.8,.2,1);
+  padding: .75em 1.1em; border-radius: var(--radius-md);
+  background: var(--hud-bg);
+  border: 1px solid var(--edge);
+  box-shadow: var(--shadow-hud), var(--sheen);
+  backdrop-filter: var(--blur-hud); -webkit-backdrop-filter: var(--blur-hud);
+  transition: opacity var(--dur-slow) ease, transform var(--dur-slow) var(--ease);
 }
-.hud.pill { border-radius: 99px; padding: .5em 1.1em; }
-.hud.minimal { background: transparent; border-color: transparent; box-shadow: none; backdrop-filter: none; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+.hud.pill { border-radius: var(--radius-full); padding: .5em 1.1em; }
+.hud.minimal { background: transparent; border-color: transparent; box-shadow: none; backdrop-filter: none; text-shadow: var(--text-shadow-hud); }
 .hud.gone { opacity: 0; transform: translateY(-6px); }
-.dot { width: .75em; height: .75em; border-radius: 50%; background: #8a90a3; flex: none; transition: background .2s, box-shadow .2s; }
+.dot { width: .75em; height: .75em; border-radius: 50%; background: var(--idle); flex: none; transition: background var(--dur-base), box-shadow var(--dur-base); }
 .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.error { background: var(--err); }
 .dot.busy { background: var(--accent); animation: breath 1.8s infinite ease-in-out; }
-.dot.pulse { box-shadow: 0 0 0 .45em color-mix(in srgb, currentColor 0%, transparent); animation: pulse .6s ease-out; }
-@keyframes breath { 50% { box-shadow: 0 0 0 .4em color-mix(in srgb, var(--accent) 35%, transparent); } }
-@keyframes pulse { from { box-shadow: 0 0 0 0 rgba(255,255,255,.5); } to { box-shadow: 0 0 0 .7em rgba(255,255,255,0); } }
+.dot.pulse { animation: pulse .6s ease-out; }
+@keyframes breath { 50% { box-shadow: 0 0 0 .4em var(--accent-soft); } }
+@keyframes pulse { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--text) 50%, transparent); } to { box-shadow: 0 0 0 .7em transparent; } }
 .txt { min-width: 0; }
-.top { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: rgba(242,244,250,.82); }
-.price { font: 600 1.6em/1.1 "Segoe UI Variable Display", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -.3px; }
+.top { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.price { font: var(--fw-semibold) 1.6em/1.1 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); }
 .price:empty { display: none; }
-.price small { font-size: .55em; font-weight: 500; opacity: .7; margin-left: .2em; }
+.price small { font-size: .55em; font-weight: var(--fw-medium); color: var(--muted); margin-left: .2em; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

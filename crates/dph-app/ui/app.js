@@ -15,7 +15,8 @@ let cfg = {};
 let snapshot = {};
 const logLines = [];
 
-const ACCENTS = { blue: "#5b7cfa", violet: "#7c5ce6", green: "#2fa36f", amber: "#d08a1e", pink: "#d9508f", cyan: "#1fa3c2" };
+// Couleurs définies dans tokens.css (--accent-<nom>) ; seul le nom est stocké dans la config.
+const ACCENTS = ["blue", "violet", "green", "amber", "pink", "cyan"];
 
 const HOTKEY_LABELS = {
   sell: "Vendre (objet de l'inventaire) ou mettre à jour (vente en cours)",
@@ -105,8 +106,7 @@ $("#btn-hud").onclick = () => invoke("toggle_hud");
 
 // ------------------------------------------------------------------ apparence
 function applyLook() {
-  const accent = ACCENTS[cfg.ACCENT] || ACCENTS.blue;
-  document.documentElement.style.setProperty("--accent", accent);
+  document.documentElement.dataset.accent = ACCENTS.includes(cfg.ACCENT) ? cfg.ACCENT : "blue";
   document.body.style.setProperty("--glass-alpha", String((cfg.GLASS_OPACITY ?? 0.6) * 0.6));
   document.body.classList.toggle("no-anim", cfg.ANIMATIONS === false);
 }
@@ -117,9 +117,9 @@ function setGlass(mode) {
 function buildAccents() {
   const box = $("#accents");
   box.innerHTML = "";
-  for (const [name, color] of Object.entries(ACCENTS)) {
+  for (const name of ACCENTS) {
     const b = document.createElement("button");
-    b.style.background = color;
+    b.style.setProperty("--swatch", `var(--accent-${name})`);
     b.title = { blue: "Bleu", violet: "Violet", green: "Vert", amber: "Ambre", pink: "Rose", cyan: "Cyan" }[name];
     b.classList.toggle("on", cfg.ACCENT === name);
     b.onclick = () => save({ ACCENT: name });
@@ -573,7 +573,7 @@ function runSearch() {
   sel = 0;
   box.innerHTML = hits.length
     ? hits.map((h, i) => `<a data-i="${i}" class="${i === 0 ? "sel" : ""}">${esc(h.label)}<small>${esc(h.where)}</small></a>`).join("")
-    : '<p class="empty" style="padding:8px 10px">Aucun résultat.</p>';
+    : '<p class="empty pad">Aucun résultat.</p>';
   box.classList.add("open");
   $$("a", box).forEach((a) => (a.onmousedown = () => pick(Number(a.dataset.i))));
 }

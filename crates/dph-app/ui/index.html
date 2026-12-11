@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dofus Price Helper</title>
+  <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -53,7 +54,7 @@
     <main>
       <!-- ============================================================ ACCUEIL -->
       <section class="page active" id="page-home">
-        <div class="callout err hidden" id="tess-warn" style="margin:6px 0 14px"></div>
+        <div class="callout err lead hidden" id="tess-warn"></div>
 
         <div class="hero glass">
           <div class="copy">
@@ -68,12 +69,12 @@
             </div>
           </div>
           <div class="orbs">
-            <div class="orb solid" style="right:42%;top:14%;animation-delay:-1s"><b data-hk="sell">F1</b></div>
-            <div class="orb" style="right:22%;top:6%;animation-delay:-3s"><img src="logo.png" alt=""></div>
-            <div class="orb" style="right:3%;top:20%;animation-delay:-5s"><b data-hk="sell_all">F2</b></div>
-            <div class="orb" style="right:47%;top:58%;animation-delay:-2s"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></div>
-            <div class="orb solid" style="right:27%;top:54%;animation-delay:-4s"><b data-hk="relist">F3</b></div>
-            <div class="orb" style="right:7%;top:66%;animation-delay:-6s"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.7 0-2.8 1-2.8 2.2 0 2.8 5.6 1.4 5.6 4.2 0 1.2-1.2 2.1-2.8 2.1-1.2 0-2.2-.6-2.7-1.6M12 6.5V8M12 16v1.5"/></svg></div>
+            <div class="orb solid"><b data-hk="sell">F1</b></div>
+            <div class="orb"><img src="logo.png" alt=""></div>
+            <div class="orb"><b data-hk="sell_all">F2</b></div>
+            <div class="orb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></div>
+            <div class="orb solid"><b data-hk="relist">F3</b></div>
+            <div class="orb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.7 0-2.8 1-2.8 2.2 0 2.8 5.6 1.4 5.6 4.2 0 1.2-1.2 2.1-2.8 2.1-1.2 0-2.2-.6-2.7-1.6M12 6.5V8M12 16v1.5"/></svg></div>
           </div>
         </div>
 
@@ -85,7 +86,7 @@
           <div class="stat lilac"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg></div><div class="v" id="s-fast">-</div><div class="l">Lectures rapides</div></div>
         </div>
 
-        <div class="grid" style="margin-top:var(--gap)">
+        <div class="grid mt-gap">
           <div class="card glass">
             <h2>Actions rapides</h2>
             <div id="quick"></div>
@@ -94,7 +95,7 @@
             <h2>Activité récente <button class="btn small" id="see-journal">Tout voir</button></h2>
             <div id="last-result" class="hidden"></div>
             <div class="progress hidden" id="loop-progress"><div></div></div>
-            <div class="actions"><button class="btn small hidden" id="btn-stop" style="margin-top:10px"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Arrêter</button></div>
+            <div class="actions"><button class="btn small hidden mt-3" id="btn-stop"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Arrêter</button></div>
             <div id="recent"><p class="empty">Les prochaines actions s'afficheront ici.</p></div>
           </div>
         </div>
@@ -118,7 +119,7 @@
             <h2>Aperçu</h2>
             <p class="sub">Saisir un prix concurrent pour voir le prix proposé.</p>
             <div class="field"><div class="lbl">Moins cher dans le tableau</div><div class="ctl"><input type="number" id="pv-in" value="12500" min="1"></div></div>
-            <div class="field"><div class="lbl">Prix proposé</div><div class="ctl"><b id="pv-out" style="font-size:20px">-</b></div></div>
+            <div class="field"><div class="lbl">Prix proposé</div><div class="ctl"><b id="pv-out" class="value-lg">-</b></div></div>
           </div>
           <div class="card glass">
             <h2>Garde-fous</h2>
@@ -136,7 +137,7 @@
             <h2>Test de lecture</h2>
             <p class="sub">Lit l'HDV sans rien toucher dans le jeu.</p>
             <div class="actions"><button class="btn primary" data-action="read_test"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Lire l'écran</button></div>
-            <div id="reading" style="margin-top:14px"></div>
+            <div id="reading" class="mt-4"></div>
           </div>
         </div>
       </section>
@@ -150,13 +151,13 @@
             <p class="sub">Parcourt les ventes en cours une à une avec <kbd data-hk="relist_all">CTRL+F3</kbd>.</p>
             <div class="field"><div class="lbl">Activer « Toute la liste »<small>L'outil clique et fait défiler la liste lui-même.</small></div>
               <div class="ctl"><label class="switch danger"><input type="checkbox" data-key="RELIST_AUTO"><span></span></label></div></div>
-            <div class="callout warn" style="margin:6px 0 4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2 21h20zM12 10v5M12 18h.01"/></svg>
+            <div class="callout warn inline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2 21h20zM12 10v5M12 18h.01"/></svg>
               <div>C'est le mode le plus risqué vis-à-vis des CGU d'Ankama : l'outil enchaîne clics et défilement sans intervention.</div></div>
             <div class="field"><div class="lbl">Ventes au maximum par passage</div><div class="ctl"><input type="number" data-key="RELIST_MAX" min="1" step="1"></div></div>
             <div class="field"><div class="lbl">Pause entre deux ventes<small>Secondes.</small></div><div class="ctl"><input type="number" data-key="RELIST_DELAY" min="0" step="0.1"></div></div>
             <div class="field"><div class="lbl">Valider la confirmation avec Entrée</div><div class="ctl"><label class="switch"><input type="checkbox" data-key="RELIST_CONFIRM_ENTER"><span></span></label></div></div>
             <div class="field"><div class="lbl">Résumé à la fin du parcours</div><div class="ctl"><label class="switch"><input type="checkbox" data-key="RELIST_SUMMARY"><span></span></label></div></div>
-            <div class="actions" style="margin-top:14px"><button class="btn" data-action="relist_all">Lancer maintenant</button></div>
+            <div class="actions mt-4"><button class="btn" data-action="relist_all">Lancer maintenant</button></div>
           </div>
           <div class="card glass">
             <h2>Dernier parcours</h2>
@@ -176,8 +177,8 @@
               <button class="btn primary" data-action="calibrate_auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>Calibrer automatiquement</button>
               <kbd data-hk="calibrate_auto">CTRL+ALT+F12</kbd>
             </div>
-            <div id="calib-result" style="margin-top:14px"></div>
-            <div class="field" style="margin-top:6px"><div class="lbl">Recaler si la fenêtre du jeu bouge ou change de taille</div>
+            <div id="calib-result" class="mt-4"></div>
+            <div class="field mt-2"><div class="lbl">Recaler si la fenêtre du jeu bouge ou change de taille</div>
               <div class="ctl"><label class="switch"><input type="checkbox" data-key="AUTO_RECALIBRATE"><span></span></label></div></div>
           </div>
           <div class="card glass">
@@ -186,8 +187,8 @@
             <div class="field"><div class="lbl">Profil actif</div><div class="ctl"><select id="profile-select"></select></div></div>
             <div class="field"><div class="lbl">Choisir le profil selon le personnage<small>D'après le titre de la fenêtre du jeu.</small></div>
               <div class="ctl"><label class="switch"><input type="checkbox" data-key="AUTO_PROFILE"><span></span></label></div></div>
-            <div class="actions" style="margin-top:12px">
-              <input type="text" id="profile-new" placeholder="Nom du profil" style="width:170px">
+            <div class="actions mt-3">
+              <input type="text" id="profile-new" class="narrow" placeholder="Nom du profil">
               <button class="btn small" id="profile-add">Créer</button>
               <button class="btn small" id="profile-rename">Renommer</button>
               <button class="btn small danger" id="profile-del">Supprimer</button>

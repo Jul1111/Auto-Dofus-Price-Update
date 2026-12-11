@@ -13,6 +13,7 @@ let hideTimer = null;
 function apply() {
   document.documentElement.style.setProperty("--fs", (SIZES[cfg.HUD_SIZE] || 12) + "px");
   document.documentElement.style.setProperty("--op", String(cfg.HUD_OPACITY ?? 0.9));
+  document.documentElement.dataset.accent = cfg.ACCENT || "blue";
   $("#hud").className = "hud " + (cfg.HUD_SHAPE || "card");
 }
 
