@@ -8,6 +8,7 @@ pub mod anchor;
 pub mod autocal;
 pub mod config;
 pub mod digits;
+pub mod engine;
 pub mod error;
 pub mod game;
 pub mod history;
