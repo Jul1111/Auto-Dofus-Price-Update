@@ -11,6 +11,10 @@ on:
     paths: ["crates/**", "Cargo.toml", "Cargo.lock", "modele_hdv/**", "tests/fixtures/**", ".github/workflows/build-rust.yml"]
   workflow_dispatch:
 
+# Lecture seule : le job compile et publie un artefact, il n'écrit rien dans le dépôt.
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: windows-latest
