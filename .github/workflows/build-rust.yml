@@ -52,7 +52,8 @@ jobs:
 
       - name: Construction (installeur NSIS)
         working-directory: crates/dph-app
-        run: cargo tauri build --config '{\"bundle\":{\"resources\":{\"../../modele_hdv/\":\"modele_hdv/\",\"tesseract/\":\"tesseract/\"}}}'
+        # Ressources ajoutées seulement pour l'installeur (tesseract/ n'existe qu'en CI).
+        run: cargo tauri build --config tauri.bundle.conf.json
 
       - name: Zip portable
         shell: pwsh

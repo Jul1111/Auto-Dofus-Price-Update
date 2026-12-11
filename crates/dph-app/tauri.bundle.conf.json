@@ -1,0 +1,8 @@
+{
+  "bundle": {
+    "resources": {
+      "../../modele_hdv/": "modele_hdv/",
+      "tesseract/": "tesseract/"
+    }
+  }
+}
