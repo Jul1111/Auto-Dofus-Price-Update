@@ -1,2 +1,3 @@
 -r requirements.txt
 pytest>=7
+PySide6-Essentials>=6.7   # prototype de la nouvelle interface (dofus_helper/qt)
