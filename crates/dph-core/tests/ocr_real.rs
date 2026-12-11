@@ -265,3 +265,38 @@ fn fast_digits_never_wrong_on_unseen_panel() {
         check(&PANELS[held_out], &sr);
     }
 }
+
+/// Régénère assets/digits_base.npz (modèles fournis avec l'outil) depuis les captures.
+/// `cargo test -p dph-core --release --test ocr_real -- --ignored generate_base_digits`
+#[test]
+#[ignore]
+fn generate_base_digits() {
+    let t = tesseract().expect("tesseract requis");
+    let mut s = Session { t, reader: Some(dph_core::digits::DigitReader::new(None)) };
+    for _ in 0..3 {
+        s.train_extra();
+        for p in &PANELS {
+            s.panel(p);
+        }
+    }
+    let mut r = s.reader.take().unwrap();
+    assert!(r.ready(), "chiffres appris : {:?}", r.known());
+    r.path = Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets/digits_base.npz"));
+    r.save();
+    eprintln!("modèles : {:?}, bruit : {}", r.samples.iter().map(Vec::len).collect::<Vec<_>>(), r.noise.len());
+}
+
+#[test]
+fn base_digits_read_every_panel() {
+    let Some(t) = tesseract() else { return };
+    let mut r = dph_core::digits::DigitReader::new(None);
+    assert!(r.load_base() == 10 && r.ready(), "modèles fournis incomplets : {:?}", r.known());
+    let mut s = Session { t, reader: Some(r) };
+    let mut fast = 0;
+    for p in &PANELS {
+        let sr = s.panel(p);
+        fast += (sr.engine == OcrEngine::Digits) as usize;
+        check(p, &sr);
+    }
+    assert_eq!(fast, PANELS.len(), "lectures rapides dès le départ");
+}

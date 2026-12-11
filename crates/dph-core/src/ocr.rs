@@ -98,6 +98,9 @@ pub fn preprocess(src: &Bgr, scale: usize) -> Gray {
     // remplacées par le fond, sinon l'icône kamas est lue comme un « 4 ».
     let (s, v) = src.sat_val();
     let colored: Vec<bool> = s.iter().zip(&v).map(|(&s, &v)| s > 80 && v > 60).collect();
+    // Points colorés isolés (bruit, bords de chiffres sur une capture dégradée) : ce ne sont
+    // pas des icônes, et les effacer rongerait les chiffres.
+    let colored = drop_small(&colored, src.w, src.h, 12);
     // + contour gris des icônes (anticrénelage)
     let colored = dilate3(&colored, src.w, src.h);
     if colored.iter().any(|&c| c) && colored.iter().any(|&c| !c) {
@@ -126,7 +129,29 @@ pub fn preprocess(src: &Bgr, scale: usize) -> Gray {
         th = th.inverted(); // fond sombre majoritaire
     }
     let th = drop_big_blobs(th, scale);
+    let th = drop_specks(th, scale);
     th.with_border(BORDER, 255)
+}
+
+/// Ne garde que les taches d'au moins `min_area` pixels.
+fn drop_small(mask: &[bool], w: usize, h: usize, min_area: usize) -> Vec<bool> {
+    let (blobs, labels) = components(mask, w, h, true);
+    if blobs.iter().all(|b| b.area >= min_area) {
+        return mask.to_vec();
+    }
+    labels.iter().map(|&l| l > 0 && blobs[l as usize - 1].area >= min_area).collect()
+}
+
+/// Efface les points d'encre isolés (bruit) : bien plus petits que le point d'un chiffre.
+fn drop_specks(mut th: Gray, scale: usize) -> Gray {
+    let ink: Vec<bool> = th.data.iter().map(|&v| v == 0).collect();
+    let keep = drop_small(&ink, th.w, th.h, (scale * scale).max(4));
+    for (p, (&i, &k)) in th.data.iter_mut().zip(ink.iter().zip(&keep)) {
+        if i && !k {
+            *p = 255;
+        }
+    }
+    th
 }
 
 /// Efface les taches noires trop grandes pour être un chiffre (icônes pâles, traits).
@@ -389,7 +414,7 @@ pub fn preprocess_field(src: &Bgr, scale: usize) -> Option<Gray> {
     // plus grande tache bleue = le surlignage
     let (blobs, _) = components(&hl, f.w, f.h, false);
     let b = blobs.iter().fold(&blobs[0], |a, b| if b.area > a.area { b } else { a });
-    let sub = f.crop(b.x as i64, b.y as i64, b.w as i64, b.h as i64);
+    let sub = pad_with_highlight(&f.crop(b.x as i64, b.y as i64, b.w as i64, b.h as i64), &hl, f.w, b);
     let gray = sub.to_gray();
     let up = resize_cubic(&gray, gray.w * scale, gray.h * scale);
     let (_, mut th) = up.otsu();
@@ -397,6 +422,33 @@ pub fn preprocess_field(src: &Bgr, scale: usize) -> Option<Gray> {
         th = th.inverted();
     }
     Some(th.with_border(BORDER, 255))
+}
+
+/// Marge autour du surlignage, remplie de SA couleur : sur une capture floue le surlignage
+/// rétrécit et coupe le dernier chiffre au bord, que Tesseract ignore alors.
+fn pad_with_highlight(sub: &Bgr, hl: &[bool], fw: usize, b: &img::Blob) -> Bgr {
+    let mut col = [Vec::new(), Vec::new(), Vec::new()];
+    for y in 0..sub.h {
+        for x in 0..sub.w {
+            if hl[(b.y + y) * fw + b.x + x] {
+                let p = sub.px(x, y);
+                for c in 0..3 {
+                    col[c].push(p[c]);
+                }
+            }
+        }
+    }
+    let med: Vec<u8> = col.iter().map(|v| median_u8(v.iter()).unwrap_or(0)).collect();
+    let pad = (sub.h / 4).max(2);
+    let mut out = Bgr::new(sub.w + 2 * pad, sub.h + 2 * pad);
+    for p in out.data.chunks_exact_mut(3) {
+        p.copy_from_slice(&med);
+    }
+    for y in 0..sub.h {
+        let (s, d) = (y * sub.w * 3, ((y + pad) * out.w + pad) * 3);
+        out.data[d..d + sub.w * 3].copy_from_slice(&sub.data[s..s + sub.w * 3]);
+    }
+    out
 }
 
 /// Efface le curseur de saisie : barre verticale fine qui dépasse au-dessus et en dessous.
@@ -526,6 +578,12 @@ impl Ocr {
             fast_count: AtomicUsize::new(0),
             engine_stats: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// Lecture rapide possible dès le premier lancement (modèles de chiffres fournis).
+    pub fn with_base_digits(self) -> Self {
+        self.digits.lock().unwrap().load_base();
+        self
     }
 
     pub fn grab(&self, r: Region) -> Result<Bgr> {

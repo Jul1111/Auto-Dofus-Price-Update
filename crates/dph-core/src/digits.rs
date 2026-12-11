@@ -133,16 +133,23 @@ pub enum Class {
     Unknown,
 }
 
+/// Modèles de chiffres pré-appris sur les captures de tests/fixtures (régénérés par
+/// `cargo test -p dph-core --test ocr_real -- --ignored generate_base_digits`). Ils
+/// permettent la lecture rapide dès le premier lancement, avant tout apprentissage.
+pub const BASE_NPZ: &[u8] = include_bytes!("../assets/digits_base.npz");
+
 pub struct DigitReader {
     pub path: Option<PathBuf>,
     pub samples: [Vec<Vec480>; 10],
     pub noise: Vec<Vec480>,
     dirty: usize,
+    /// Les modèles fournis ont été contredits par Tesseract : on ne les remet plus.
+    base_refused: bool,
 }
 
 impl DigitReader {
     pub fn new(path: Option<PathBuf>) -> Self {
-        let mut r = Self { path, samples: Default::default(), noise: Vec::new(), dirty: 0 };
+        let mut r = Self { path, samples: Default::default(), noise: Vec::new(), dirty: 0, base_refused: false };
         r.load();
         r
     }
@@ -298,7 +305,44 @@ impl DigitReader {
         removed
     }
 
+    /// Complète les chiffres pas encore appris avec les modèles fournis (BASE_NPZ).
+    /// Ce qui a été appris sur l'écran du joueur reste prioritaire. Renvoie le nombre de
+    /// chiffres complétés.
+    pub fn load_base(&mut self) -> usize {
+        if self.base_refused {
+            return 0;
+        }
+        let arrays = match read_npz_bytes(BASE_NPZ) {
+            Ok(a) => a,
+            Err(e) => {
+                eprintln!("[Chiffres] Modèles fournis illisibles : {e}");
+                return 0;
+            }
+        };
+        let mut filled = 0;
+        for (name, list) in arrays {
+            if name == "noise" {
+                for v in list {
+                    if self.noise.len() < 4 * MAX_SAMPLES && !self.noise.iter().any(|s| dot(&v, s) > 0.97) {
+                        self.noise.push(v);
+                    }
+                }
+            } else if let Some(d) = name.strip_prefix('d').and_then(|d| d.parse::<usize>().ok()).filter(|&d| d < 10) {
+                if self.samples[d].len() < MIN_SAMPLES {
+                    let room = MAX_SAMPLES.saturating_sub(self.samples[d].len());
+                    self.samples[d].extend(list.into_iter().take(room));
+                    filled += 1;
+                }
+            }
+        }
+        if filled > 0 {
+            self.purge();
+        }
+        filled
+    }
+
     pub fn reset(&mut self) {
+        self.base_refused = true;
         self.samples = Default::default();
         self.noise.clear();
         self.dirty = 1;
@@ -625,7 +669,15 @@ fn write_npy(list: &[Vec480]) -> Vec<u8> {
 
 pub fn read_npz(path: &Path) -> Result<Vec<(String, Vec<Vec480>)>, String> {
     let f = std::fs::File::open(path).map_err(|e| e.to_string())?;
-    let mut z = zip::ZipArchive::new(f).map_err(|e| e.to_string())?;
+    read_npz_from(f)
+}
+
+pub fn read_npz_bytes(bytes: &[u8]) -> Result<Vec<(String, Vec<Vec480>)>, String> {
+    read_npz_from(std::io::Cursor::new(bytes))
+}
+
+fn read_npz_from<R: std::io::Read + std::io::Seek>(r: R) -> Result<Vec<(String, Vec<Vec480>)>, String> {
+    let mut z = zip::ZipArchive::new(r).map_err(|e| e.to_string())?;
     let mut out = Vec::new();
     for i in 0..z.len() {
         let mut e = z.by_index(i).map_err(|e| e.to_string())?;
