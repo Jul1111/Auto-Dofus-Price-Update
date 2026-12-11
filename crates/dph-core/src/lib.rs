@@ -4,10 +4,14 @@
 //! Lot + Prix), menu « Quantité », prix moyen, champ « Prix du lot ». Calcul du prix, puis
 //! saisie (collage Ctrl+V) et validation.
 
+pub mod anchor;
+pub mod autocal;
 pub mod config;
 pub mod digits;
 pub mod error;
+pub mod history;
 pub mod img;
+pub mod my_prices;
 pub mod ocr;
 pub mod paths;
 pub mod pricing;

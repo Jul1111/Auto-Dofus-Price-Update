@@ -625,24 +625,83 @@ pub struct TemplateMatcher<'a> {
     img: &'a Gray,
     s1: Vec<f64>,
     s2: Vec<f64>,
-    fft: std::cell::RefCell<Option<(usize, usize, Vec<rustfft::num_complex::Complex<f64>>)>>,
+    fft: std::cell::RefCell<Option<Spectrum>>,
 }
 
-fn fft2(buf: &mut [rustfft::num_complex::Complex<f64>], w: usize, h: usize, inverse: bool) {
-    use rustfft::FftPlanner;
-    let mut planner = FftPlanner::<f64>::new();
-    let row = if inverse { planner.plan_fft_inverse(w) } else { planner.plan_fft_forward(w) };
-    row.process(buf);
-    let col = if inverse { planner.plan_fft_inverse(h) } else { planner.plan_fft_forward(h) };
-    let mut tmp = vec![rustfft::num_complex::Complex::new(0.0, 0.0); h];
-    for x in 0..w {
-        for y in 0..h {
-            tmp[y] = buf[y * w + x];
+type C64 = rustfft::num_complex::Complex<f64>;
+
+/// Transformée 2D réelle de l'image (lignes : réelle -> complexe ; colonnes : complexe),
+/// rangée par colonne (`cols` colonnes de `h` valeurs), avec les plans de calcul.
+struct Spectrum {
+    w: usize,
+    h: usize,
+    cols: usize,
+    data: Vec<C64>,
+    r2c: std::sync::Arc<dyn realfft::RealToComplex<f64>>,
+    c2r: std::sync::Arc<dyn realfft::ComplexToReal<f64>>,
+    fwd: std::sync::Arc<dyn rustfft::Fft<f64>>,
+    inv: std::sync::Arc<dyn rustfft::Fft<f64>>,
+}
+
+impl Spectrum {
+    fn new(w: usize, h: usize) -> Self {
+        let mut rp = realfft::RealFftPlanner::<f64>::new();
+        let mut cp = rustfft::FftPlanner::<f64>::new();
+        Self {
+            w,
+            h,
+            cols: w / 2 + 1,
+            data: Vec::new(),
+            r2c: rp.plan_fft_forward(w),
+            c2r: rp.plan_fft_inverse(w),
+            fwd: cp.plan_fft_forward(h),
+            inv: cp.plan_fft_inverse(h),
         }
-        col.process(&mut tmp);
-        for y in 0..h {
-            buf[y * w + x] = tmp[y];
+    }
+
+    /// Transformée d'une image réelle `src` (largeur sw, hauteur sh), complétée de zéros.
+    fn forward(&self, src: &[f64], sw: usize, sh: usize) -> Vec<C64> {
+        let mut out = vec![C64::new(0.0, 0.0); self.cols * self.h];
+        let mut row = vec![0f64; self.w];
+        let mut spec = vec![C64::new(0.0, 0.0); self.cols];
+        for y in 0..sh {
+            row.iter_mut().for_each(|v| *v = 0.0);
+            row[..sw].copy_from_slice(&src[y * sw..(y + 1) * sw]);
+            self.r2c.process(&mut row, &mut spec).unwrap();
+            for c in 0..self.cols {
+                out[c * self.h + y] = spec[c];
+            }
         }
+        for col in out.chunks_exact_mut(self.h) {
+            self.fwd.process(col);
+        }
+        out
+    }
+
+    /// Inverse : lignes `0..rh`, colonnes `0..rw` du résultat réel.
+    fn inverse(&self, mut data: Vec<C64>, rw: usize, rh: usize) -> Vec<f64> {
+        for col in data.chunks_exact_mut(self.h) {
+            self.inv.process(col);
+        }
+        let norm = (self.w * self.h) as f64;
+        let mut out = vec![0f64; rw * rh];
+        let mut spec = vec![C64::new(0.0, 0.0); self.cols];
+        let mut row = vec![0f64; self.w];
+        for y in 0..rh {
+            for c in 0..self.cols {
+                spec[c] = data[c * self.h + y];
+            }
+            // composantes réelles imposées par la symétrie (sinon realfft refuse)
+            spec[0].im = 0.0;
+            if self.w % 2 == 0 {
+                spec[self.cols - 1].im = 0.0;
+            }
+            self.c2r.process(&mut spec, &mut row).unwrap();
+            for x in 0..rw {
+                out[y * rw + x] = row[x] / norm;
+            }
+        }
+        out
     }
 }
 
@@ -684,42 +743,19 @@ impl<'a> TemplateMatcher<'a> {
             }
             return out;
         }
-        use rustfft::num_complex::Complex;
-        let (pw, ph) = (img.w.next_power_of_two(), img.h.next_power_of_two());
-        {
-            let mut cache = self.fft.borrow_mut();
-            if cache.as_ref().map_or(true, |c| c.0 != pw || c.1 != ph) {
-                let mut buf = vec![Complex::new(0.0, 0.0); pw * ph];
-                for y in 0..img.h {
-                    for x in 0..img.w {
-                        buf[y * pw + x].re = img.data[y * img.w + x] as f64;
-                    }
-                }
-                fft2(&mut buf, pw, ph, false);
-                *cache = Some((pw, ph, buf));
-            }
+        let mut cache = self.fft.borrow_mut();
+        if cache.is_none() {
+            let sp = Spectrum::new(img.w, img.h);
+            let src: Vec<f64> = img.data.iter().map(|&v| v as f64).collect();
+            let data = sp.forward(&src, img.w, img.h);
+            *cache = Some(Spectrum { data, ..sp });
         }
-        let cache = self.fft.borrow();
-        let fi = &cache.as_ref().unwrap().2;
-        let mut buf = vec![Complex::new(0.0, 0.0); pw * ph];
-        for y in 0..th {
-            for x in 0..tw {
-                buf[y * pw + x].re = tz[y * tw + x];
-            }
-        }
-        fft2(&mut buf, pw, ph, false);
-        for (b, i) in buf.iter_mut().zip(fi) {
+        let sp = cache.as_ref().unwrap();
+        let mut t = sp.forward(tz, tw, th);
+        for (b, i) in t.iter_mut().zip(&sp.data) {
             *b = i * b.conj();
         }
-        fft2(&mut buf, pw, ph, true);
-        let norm = (pw * ph) as f64;
-        let mut out = vec![0f64; rw * rh];
-        for y in 0..rh {
-            for x in 0..rw {
-                out[y * rw + x] = buf[y * pw + x].re / norm;
-            }
-        }
-        out
+        sp.inverse(t, rw, rh)
     }
 
     pub fn match_tpl(&self, tpl: &Gray) -> (usize, usize, Vec<f32>) {
