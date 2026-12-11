@@ -345,14 +345,14 @@ function showResult(p) {
 }
 
 const recent = [];
-const PASTEL = { ok: "green", warn: "yellow", error: "red" };
+const TONE = { ok: "green", warn: "yellow", error: "red" };
 function renderRecent() {
   if (!recent.length) return;
   $("#recent").innerHTML = recent.map((p) => {
     const r = p.result;
     const title = r.new_price != null ? `${fmt(r.new_price)} k${r.lot ? " · lot " + fmt(r.lot) : ""}` : (r.hint || ACTION_NAMES[p.action] || p.action);
     const badge = r.level === "ok" ? "OK" : r.level === "warn" ? "Attention" : "Erreur";
-    return `<div class="item pastel ${PASTEL[r.level] || "blue"}">
+    return `<div class="item tone ${TONE[r.level] || "blue"}">
       <div class="meta"><span>${esc(p.at)} · ${esc(ACTION_NAMES[p.action] || p.action)}</span><span class="badge ${r.level}">${badge}</span></div>
       <b>${esc(title)}</b><p>${esc(r.message)}</p></div>`;
   }).join("");
