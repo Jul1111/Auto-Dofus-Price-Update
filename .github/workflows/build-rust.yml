@@ -1,0 +1,64 @@
+# Version Rust (Tauri 2) : tests du moteur, puis installeur Windows (NSIS) et zip portable,
+# Tesseract inclus. N'interfère pas avec la version Python (build-exe.yml).
+# - Pull request vers main touchant crates/ : tests + construction ; installeur et zip
+#   téléchargeables dans l'onglet « Actions » (artefact « DofusPriceHelper-Rust », 14 jours).
+# - Lancement à la main possible (workflow_dispatch).
+name: Version Rust (Tauri)
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ["crates/**", "Cargo.toml", "Cargo.lock", "modele_hdv/**", "tests/fixtures/**", ".github/workflows/build-rust.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Tesseract (tests + inclus dans l'installeur)
+        run: |
+          choco install tesseract -y --no-progress
+          & "C:\Program Files\Tesseract-OCR\tesseract.exe" --version
+
+      - name: Tests du moteur (dont OCR sur captures réelles et captures dégradées)
+        run: cargo test -p dph-core --release
+
+      - name: Outil de construction Tauri
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Tesseract à côté de l'exe
+        shell: pwsh
+        run: |
+          $dst = "crates/dph-app/tesseract"
+          New-Item -ItemType Directory -Force "$dst/tessdata" | Out-Null
+          Copy-Item "C:\Program Files\Tesseract-OCR\*.exe", "C:\Program Files\Tesseract-OCR\*.dll" $dst
+          Copy-Item "C:\Program Files\Tesseract-OCR\tessdata\eng.traineddata" "$dst/tessdata"
+          if (Test-Path "C:\Program Files\Tesseract-OCR\doc") { Copy-Item -Recurse "C:\Program Files\Tesseract-OCR\doc" "$dst/LICENSES" }
+
+      - name: Construction (installeur NSIS)
+        working-directory: crates/dph-app
+        run: cargo tauri build --config '{\"bundle\":{\"resources\":{\"../../modele_hdv/\":\"modele_hdv/\",\"tesseract/\":\"tesseract/\"}}}'
+
+      - name: Zip portable
+        shell: pwsh
+        run: |
+          $out = "dist/DofusPriceHelper-Rust"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item target/release/dofus-price-helper.exe $out
+          Copy-Item -Recurse modele_hdv "$out/modele_hdv"
+          Copy-Item -Recurse crates/dph-app/tesseract "$out/tesseract"
+          Compress-Archive -Path "$out/*" -DestinationPath "dist/DofusPriceHelper-Rust-portable.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DofusPriceHelper-Rust
+          path: |
+            target/release/bundle/nsis/*.exe
+            dist/*.zip
+          retention-days: 14

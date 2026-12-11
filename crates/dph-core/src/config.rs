@@ -237,7 +237,7 @@ impl Default for Config {
             sound: true,
             calib_countdown: 3,
             ui_scale: 1.0,
-            ui_style: "classic".into(),
+            ui_style: "glass".into(), // la version Rust est translucide par défaut
             glass_opacity: 0.6,
             window_geometry: String::new(),
             notify: true,

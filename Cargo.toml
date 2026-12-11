@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/dph-core"]
+members = ["crates/dph-core", "crates/dph-app"]
 
 [workspace.package]
 version = "0.1.0"

@@ -23,3 +23,5 @@ sauvegardes/
 
 # Rust
 /target/
+/crates/dph-app/tesseract/
+/crates/dph-app/gen/

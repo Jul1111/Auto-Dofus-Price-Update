@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dofus Price Helper</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="titlebar">
+    <div class="brand"><img src="logo.png" alt=""> Dofus Price Helper <small id="version"></small></div>
+    <div class="drag" data-tauri-drag-region></div>
+    <button class="profile-chip" id="profile-chip" title="Profil actif (multi-compte)"><i class="dot"></i><span id="profile-name">Défaut</span></button>
+    <div class="wc">
+      <button id="wc-min" title="Réduire"><svg viewBox="0 0 16 16"><path d="M3 8h10" stroke="currentColor" stroke-width="1.2"/></svg></button>
+      <button id="wc-max" title="Agrandir"><svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></button>
+      <button id="wc-close" class="close" title="Fermer"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.2"/></svg></button>
+    </div>
+  </header>
+
+  <div class="shell">
+    <nav class="side" id="nav">
+      <a data-page="home" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Accueil</span></a>
+      <a data-page="prices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>Prix</span></a>
+      <a data-page="sales"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg><span>Mes ventes</span></a>
+      <a data-page="calibration"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span>Calibration</span></a>
+      <a data-page="shortcuts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M7 14h10"/></svg><span>Raccourcis</span></a>
+      <a data-page="journal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span>Journal</span></a>
+      <div class="spacer"></div>
+      <a data-page="options"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Options</span></a>
+      <div class="state" id="side-state"><b>Prêt</b><br><span>Raccourcis actifs</span></div>
+    </nav>
+
+    <main>
+      <!-- ============================================================ ACCUEIL -->
+      <section class="page active" id="page-home">
+        <div class="page-head">
+          <div>
+            <h1>Bonjour 👋</h1>
+            <p>Ouvre l'Hôtel de vente dans le jeu, puis utilise tes raccourcis.</p>
+          </div>
+          <div class="status-bar">
+            <span class="pill" id="st-game"><i></i><span>Jeu</span></span>
+            <span class="pill" id="st-panel"><i></i><span>HDV</span></span>
+            <span class="pill" id="st-busy"><i></i><span>Prêt</span></span>
+          </div>
+        </div>
+
+        <div class="callout err hidden" id="tess-warn" style="margin-bottom:16px"></div>
+
+        <div class="grid tiles">
+          <button class="tile" data-action="sell">
+            <div class="row"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg></div><kbd data-hk="sell">F1</kbd></div>
+            <b>Vendre</b><span>Juste sous le moins cher, ou met à jour la vente sélectionnée.</span>
+          </button>
+          <button class="tile" data-action="optimize">
+            <div class="row"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></div><kbd data-hk="optimize">F4</kbd></div>
+            <b>Meilleur lot</b><span>Choisit le lot au prix par objet le plus haut.</span>
+          </button>
+          <button class="tile" data-action="sell_all">
+            <div class="row"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M17 4v16M3 8l4-4 4 4M13 16l4 4 4-4"/></svg></div><kbd data-hk="sell_all">F2</kbd></div>
+            <b>Tout vendre</b><span>Répète la mise en vente tant que c'est sûr.</span>
+          </button>
+          <button class="tile" data-action="relist">
+            <div class="row"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg></div><kbd data-hk="relist">F3</kbd></div>
+            <b>Remettre une vente</b><span>Passe ta vente sélectionnée sous le moins cher.</span>
+          </button>
+        </div>
+
+        <div class="grid" style="margin-top: var(--gap)">
+          <div class="card">
+            <h2>Dernière action</h2>
+            <div id="last-result"><p class="empty">Aucune action pour l'instant.</p></div>
+            <div class="progress hidden" id="loop-progress"><div></div></div>
+            <div class="actions" style="margin-top:14px">
+              <button class="btn small hidden" id="btn-stop"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Arrêter</button>
+            </div>
+          </div>
+          <div class="card">
+            <h2>Activité</h2>
+            <div class="log" id="home-log"><p class="empty">Le journal s'affiche ici.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ PRIX -->
+      <section class="page" id="page-prices">
+        <div class="page-head"><div><h1>Prix</h1><p>Comment le prix est calculé à partir du moins cher.</p></div></div>
+        <div class="grid">
+          <div class="card">
+            <h2>Sous le moins cher</h2>
+            <p class="sub">De combien passer sous le prix le plus bas du tableau.</p>
+            <div class="field"><div class="lbl">Écart<small>En kamas ou en pourcentage.</small></div>
+              <div class="ctl"><input type="number" data-key="UNDERCUT_VALUE" min="0" step="1"><div class="seg" data-key="UNDERCUT_MODE"><button data-v="fixed">kamas</button><button data-v="percent">%</button></div></div></div>
+            <div class="field"><div class="lbl">Arrondi</div>
+              <div class="ctl"><select data-key="ROUNDING"><option value="none">aucun</option><option value="down_10">dizaine inférieure</option><option value="down_100">centaine inférieure</option><option value="end_9">finit par 9</option></select></div></div>
+            <div class="field"><div class="lbl">Prix minimum<small>Jamais en dessous (kamas).</small></div>
+              <div class="ctl"><input type="number" data-key="MIN_PRICE" min="0" step="1"></div></div>
+          </div>
+          <div class="card">
+            <h2>Aperçu</h2>
+            <p class="sub">Essaie un prix concurrent pour voir le tien.</p>
+            <div class="field"><div class="lbl">Moins cher dans le tableau</div><div class="ctl"><input type="number" id="pv-in" value="12500" min="1"></div></div>
+            <div class="field"><div class="lbl">Ton prix</div><div class="ctl"><b id="pv-out" style="font-size:20px">-</b></div></div>
+          </div>
+          <div class="card">
+            <h2>Garde-fous</h2>
+            <p class="sub">Contre les prix cassés et les lectures douteuses.</p>
+            <div class="field"><div class="lbl">Prix plancher<small>Part du prix moyen sous laquelle on ne descend pas.</small></div>
+              <div class="ctl"><input type="number" data-key="FLOOR_RATIO" data-scale="100" min="0" max="100" step="5"><span>%</span></div></div>
+            <div class="field"><div class="lbl">Sous le plancher</div>
+              <div class="ctl"><select data-key="FLOOR_MODE"><option value="floor">au plancher</option><option value="keep">garder mon prix</option><option value="stop">arrêt (suspect)</option></select></div></div>
+            <div class="field"><div class="lbl">Confiance minimale de lecture<small>En dessous, la lecture est refusée.</small></div>
+              <div class="ctl"><input type="number" data-key="MIN_CONFIDENCE" min="0" max="100" step="5"></div></div>
+            <div class="field"><div class="lbl">Écart maximal entre lots<small>Ratio au-delà duquel un prix est jugé suspect.</small></div>
+              <div class="ctl"><input type="number" data-key="MAX_RATIO" min="1" step="0.5"></div></div>
+          </div>
+          <div class="card">
+            <h2>Test de lecture</h2>
+            <p class="sub">Lit l'HDV sans rien toucher dans le jeu.</p>
+            <div class="actions"><button class="btn primary" data-action="read_test"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Lire l'écran</button></div>
+            <div id="reading" style="margin-top:14px"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ MES VENTES -->
+      <section class="page" id="page-sales">
+        <div class="page-head"><div><h1>Mes ventes</h1><p>Remettre tes ventes en cours sous le moins cher.</p></div></div>
+        <div class="grid">
+          <div class="card">
+            <h2>Toute la liste</h2>
+            <p class="sub">Parcourt tes ventes une à une avec <kbd data-hk="relist_all">CTRL+F3</kbd>.</p>
+            <div class="field"><div class="lbl">Activer « Toute la liste »<small>L'outil clique et fait défiler la liste lui-même.</small></div>
+              <div class="ctl"><label class="switch danger"><input type="checkbox" data-key="RELIST_AUTO"><span></span></label></div></div>
+            <div class="callout warn" style="margin:6px 0 4px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2 21h20zM12 10v5M12 18h.01"/></svg>
+              <div>C'est le mode le plus risqué vis-à-vis des CGU d'Ankama : l'outil enchaîne clics et défilement sans toi.</div></div>
+            <div class="field"><div class="lbl">Ventes au maximum par passage</div><div class="ctl"><input type="number" data-key="RELIST_MAX" min="1" step="1"></div></div>
+            <div class="field"><div class="lbl">Pause entre deux ventes<small>Secondes.</small></div><div class="ctl"><input type="number" data-key="RELIST_DELAY" min="0" step="0.1"></div></div>
+            <div class="field"><div class="lbl">Valider la confirmation avec Entrée</div><div class="ctl"><label class="switch"><input type="checkbox" data-key="RELIST_CONFIRM_ENTER"><span></span></label></div></div>
+            <div class="field"><div class="lbl">Résumé à la fin du parcours</div><div class="ctl"><label class="switch"><input type="checkbox" data-key="RELIST_SUMMARY"><span></span></label></div></div>
+            <div class="actions" style="margin-top:14px"><button class="btn" data-action="relist_all">Lancer maintenant</button></div>
+          </div>
+          <div class="card">
+            <h2>Dernier parcours</h2>
+            <div id="changes"><p class="empty">Le résumé du dernier parcours s'affichera ici.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ CALIBRATION -->
+      <section class="page" id="page-calibration">
+        <div class="page-head"><div><h1>Calibration</h1><p>Où se trouvent les éléments de l'HDV à l'écran.</p></div></div>
+        <div class="grid">
+          <div class="card">
+            <h2>Calibration automatique</h2>
+            <p class="sub">HDV ouvert sur l'onglet Vente, avec un objet sélectionné. Toutes les zones sont placées d'un coup.</p>
+            <div class="actions">
+              <button class="btn primary" data-action="calibrate_auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>Calibrer automatiquement</button>
+              <kbd data-hk="calibrate_auto">CTRL+ALT+F12</kbd>
+            </div>
+            <div id="calib-result" style="margin-top:14px"></div>
+            <div class="field" style="margin-top:6px"><div class="lbl">Recaler si la fenêtre du jeu bouge ou change de taille</div>
+              <div class="ctl"><label class="switch"><input type="checkbox" data-key="AUTO_RECALIBRATE"><span></span></label></div></div>
+          </div>
+          <div class="card">
+            <h2>Profils</h2>
+            <p class="sub">Un jeu de zones par personnage ou par écran.</p>
+            <div class="field"><div class="lbl">Profil actif</div><div class="ctl"><select id="profile-select"></select></div></div>
+            <div class="field"><div class="lbl">Choisir le profil selon le personnage<small>D'après le titre de la fenêtre du jeu.</small></div>
+              <div class="ctl"><label class="switch"><input type="checkbox" data-key="AUTO_PROFILE"><span></span></label></div></div>
+            <div class="actions" style="margin-top:12px">
+              <input type="text" id="profile-new" placeholder="Nom du profil" style="width:170px">
+              <button class="btn small" id="profile-add">Créer</button>
+              <button class="btn small" id="profile-rename">Renommer</button>
+              <button class="btn small danger" id="profile-del">Supprimer</button>
+            </div>
+          </div>
+          <div class="card span-2">
+            <h2>Zones</h2>
+            <p class="sub">Calibration à la main : souris sur l'élément dans le jeu, puis le raccourci (×2 = coin opposé).</p>
+            <div class="zones" id="zones"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ RACCOURCIS -->
+      <section class="page" id="page-shortcuts">
+        <div class="page-head"><div><h1>Raccourcis</h1><p>« Changer », puis appuie sur la nouvelle touche ou combinaison (Échap = annuler).</p></div>
+          <div class="actions"><button class="btn small" id="hk-pause">Mettre en pause</button><button class="btn small" id="hk-reset">Rétablir par défaut</button></div></div>
+        <div class="grid">
+          <div class="card"><h2>Vendre</h2><div id="hk-sell"></div></div>
+          <div class="card"><h2>Mes ventes</h2><div id="hk-sales"></div></div>
+          <div class="card"><h2>Divers</h2><div id="hk-misc"></div></div>
+          <div class="card"><h2>Calibration</h2><div id="hk-calib"></div></div>
+          <div class="card">
+            <h2>Saisie</h2>
+            <div class="field"><div class="lbl">Coller le prix automatiquement<small>Sinon le prix est seulement copié (Ctrl+V).</small></div><div class="ctl"><label class="switch"><input type="checkbox" data-key="AUTO_PASTE"><span></span></label></div></div>
+            <div class="field"><div class="lbl">Cliquer sur « Prix du lot » avant de coller</div><div class="ctl"><label class="switch"><input type="checkbox" data-key="CLICK_FIELD"><span></span></label></div></div>
+            <div class="field"><div class="lbl">F1 intelligent<small>Vend un objet ou met à jour ta vente, selon l'écran.</small></div><div class="ctl"><label class="switch"><input type="checkbox" data-key="SMART_F1"><span></span></label></div></div>
+            <div class="field"><div class="lbl">Mettre en vente automatiquement (Entrée)<small>La vente part sans que tu vérifies le prix.</small></div><div class="ctl"><label class="switch danger"><input type="checkbox" data-key="AUTO_VALIDATE"><span></span></label></div></div>
+            <div class="field"><div class="lbl">Relire « Prix du lot » avant de valider</div><div class="ctl"><label class="switch"><input type="checkbox" data-key="VERIFY_BEFORE_ENTER"><span></span></label></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================================================ JOURNAL -->
+      <section class="page" id="page-journal">
+        <div class="page-head"><div><h1>Journal</h1><p>Ce qui s'est passé pendant cette session, et l'historique des prix.</p></div>
+          <div class="actions"><button class="btn small" id="log-clear">Vider</button><button class="btn small" id="open-data">Ouvrir le dossier des données</button></div></div>
+        <div class="stack">
+          <div class="card"><h2>Session</h2><div class="log tall" id="full-log"><p class="empty">Rien pour l'instant.</p></div></div>
+          <div class="card"><h2>Historique des prix</h2><div class="table-wrap" id="history"></div></div>
+        </div>
+      </section>
+
+      <!-- ============================================================ OPTIONS -->
+      <section class="page" id="page-options">
+        <div class="page-head"><div><h1>Options</h1><p>Apparence, HUD et comportement de l'outil.</p></div></div>
+        <div class="grid">
+          <div class="card">
+            <h2>Apparence</h2>
+            <div class="field"><div class="lbl">Thème</div><div class="ctl"><div class="seg" data-key="THEME"><button data-v="dark">Sombre</button><button data-v="light">Clair</button><button data-v="system">Windows</button></div></div></div>
+            <div class="field"><div class="lbl">Couleur d'accent</div><div class="ctl"><div class="swatches" id="accents"></div></div></div>
+            <div class="field"><div class="lbl">Effet verre<small>Mica (Windows 11) ou Acrylic (Windows 10).</small></div><div class="ctl"><div class="seg" data-key="UI_STYLE"><button data-v="glass">Translucide</button><button data-v="classic">Opaque</button></div></div></div>
+            <div class="field"><div class="lbl">Opacité du fond<small>Plus bas = plus translucide.</small></div><div class="ctl"><input type="range" data-key="GLASS_OPACITY" min="0.1" max="0.95" step="0.05"></div></div>
+            <div class="field"><div class="lbl">Animations</div><div class="ctl"><label class="switch"><input type="checkbox" data-key="ANIMATIONS"><span></span></label></div></div>
+          </div>
+          <div class="card">
+            <h2>HUD par-dessus le jeu</h2>
+            <p class="sub">Petit panneau translucide qui montre le dernier prix. Les clics le traversent.</p>
+            <div class="field"><div class="lbl">Afficher le HUD</div><div class="ctl"><label class="switch"><input type="checkbox" data-key="HUD"><span></span></label></div></div>
+            <div class="field"><div class="lbl">Taille</div><div class="ctl"><div class="seg" data-key="HUD_SIZE"><button data-v="small">Petit</button><button data-v="normal">Normal</button><button data-v="large">Grand</button></div></div></div>
+            <div class="field"><div class="lbl">Forme</div><div class="ctl"><div class="seg" data-key="HUD_SHAPE"><button data-v="card">Carte</button><button data-v="pill">Pilule</button><button data-v="minimal">Minimal</button></div></div></div>
+            <div class="field"><div class="lbl">Opacité</div><div class="ctl"><input type="range" data-key="HUD_OPACITY" min="0.3" max="1" step="0.05"></div></div>
+            <div class="field"><div class="lbl">Masquer après</div><div class="ctl"><select data-key="HUD_AUTOHIDE" data-num><option value="0">Jamais</option><option value="10">10 s</option><option value="30">30 s</option><option value="60">1 min</option></select></div></div>
+          </div>
+          <div class="card">
+            <h2>Fenêtre du jeu</h2>
+            <div class="field"><div class="lbl">Raccourcis seulement quand le jeu est actif</div><div class="ctl"><label class="switch"><input type="checkbox" data-key="REQUIRE_FOCUS"><span></span></label></div></div>
+            <div class="field"><div class="lbl">Processus du jeu</div><div class="ctl"><input type="text" data-key="WINDOW_PROCESS" placeholder="Dofus.exe"></div></div>
+            <div class="field"><div class="lbl">Titre de la fenêtre contient</div><div class="ctl"><input type="text" data-key="WINDOW_TITLE" placeholder="Dofus"></div></div>
+          </div>
+          <div class="card">
+            <h2>Système</h2>
+            <div class="field"><div class="lbl">Icône dans la zone de notification</div><div class="ctl"><label class="switch"><input type="checkbox" data-key="TRAY"><span></span></label></div></div>
+            <div class="field"><div class="lbl">Fermer = réduire dans la zone de notification</div><div class="ctl"><label class="switch"><input type="checkbox" data-key="TRAY_MINIMIZE"><span></span></label></div></div>
+            <div class="field"><div class="lbl">Toujours au premier plan</div><div class="ctl"><label class="switch"><input type="checkbox" data-key="ALWAYS_ON_TOP"><span></span></label></div></div>
+            <div class="field"><div class="lbl">Lecture rapide des chiffres<small>Modèles appris, Tesseract en secours.</small></div><div class="ctl"><label class="switch"><input type="checkbox" data-key="FAST_DIGITS"><span></span></label></div></div>
+            <div class="field"><div class="lbl">Son</div><div class="ctl"><label class="switch"><input type="checkbox" data-key="SOUND"><span></span></label></div></div>
+            <div class="field"><div class="lbl">Rechercher les mises à jour</div><div class="ctl"><label class="switch"><input type="checkbox" data-key="CHECK_UPDATES"><span></span></label></div></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toasts"></div>
+  <script src="app.js"></script>
+</body>
+</html>
