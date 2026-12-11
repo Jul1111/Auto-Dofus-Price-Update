@@ -8,6 +8,8 @@ name: Version Windows (.exe)
 on:
   pull_request:
     branches: [main]
+    # Ne se lance pas pour une PR qui ne touche que la version Rust (build-rust.yml s'en charge).
+    paths-ignore: ["crates/**", "Cargo.toml", "Cargo.lock", ".gitignore", ".github/workflows/build-rust.yml"]
   push:
     tags: ["v*"]
   workflow_dispatch:
