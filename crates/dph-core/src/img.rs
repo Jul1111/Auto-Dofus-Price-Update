@@ -498,7 +498,63 @@ pub fn resize_area(src: &Gray, nw: usize, nh: usize) -> Gray {
 
 /// Taille de sortie de `cv2.resize(img, None, fx=f, fy=f)`.
 pub fn scaled_size(w: usize, h: usize, f: f64) -> (usize, usize) {
-    (((w as f64 * f).round() as usize).max(1), ((h as f64 * f).round() as usize).max(1))
+    (((w as f64 * f).round_ties_even() as usize).max(1), ((h as f64 * f).round_ties_even() as usize).max(1))
+}
+
+/// `cv2.resize(img, None, fx=0.5, fy=0.5, interpolation=INTER_AREA)` : moyenne 2×2.
+pub fn half_area(src: &Gray) -> Gray {
+    let (nw, nh) = scaled_size(src.w, src.h, 0.5);
+    let mut out = Gray::new(nw, nh, 0);
+    for y in 0..nh {
+        for x in 0..nw {
+            let mut sum = 0u32;
+            let mut n = 0u32;
+            for yy in 2 * y..(2 * y + 2).min(src.h) {
+                for xx in 2 * x..(2 * x + 2).min(src.w) {
+                    sum += src.at(xx, yy) as u32;
+                    n += 1;
+                }
+            }
+            out.data[y * nw + x] = ((sum as f64 / n.max(1) as f64).round_ties_even()) as u8;
+        }
+    }
+    out
+}
+
+/// Flou gaussien (cv2.GaussianBlur, noyau automatique, bords en miroir).
+pub fn gaussian_blur(src: &Gray, sigma: f64) -> Gray {
+    let k = (((sigma * 3.0 * 2.0 + 1.0).round() as usize) | 1).max(1);
+    let r = (k / 2) as i64;
+    let mut ker: Vec<f64> = (-r..=r).map(|i| (-(i * i) as f64 / (2.0 * sigma * sigma)).exp()).collect();
+    let s: f64 = ker.iter().sum();
+    ker.iter_mut().for_each(|v| *v /= s);
+    let refl = |i: i64, n: usize| -> usize {
+        let n = n as i64;
+        if n == 1 {
+            return 0;
+        }
+        let mut i = i;
+        while i < 0 || i >= n {
+            i = if i < 0 { -i } else { 2 * n - 2 - i };
+        }
+        i as usize
+    };
+    let mut tmp = vec![0f64; src.w * src.h];
+    for y in 0..src.h {
+        for x in 0..src.w {
+            tmp[y * src.w + x] =
+                ker.iter().enumerate().map(|(j, k)| k * src.at(refl(x as i64 + j as i64 - r, src.w), y) as f64).sum();
+        }
+    }
+    let mut out = Gray::new(src.w, src.h, 0);
+    for y in 0..src.h {
+        for x in 0..src.w {
+            let v: f64 =
+                ker.iter().enumerate().map(|(j, k)| k * tmp[refl(y as i64 + j as i64 - r, src.h) * src.w + x]).sum();
+            out.data[y * src.w + x] = v.round().clamp(0.0, 255.0) as u8;
+        }
+    }
+    out
 }
 
 // --------------------------------------------------------------------------------------------
@@ -560,56 +616,155 @@ pub fn components(mask: &[bool], w: usize, h: usize, want_labels: bool) -> (Vec<
 
 /// cv2.matchTemplate(TM_CCOEFF_NORMED). Retourne (largeur, hauteur, scores).
 pub fn match_template(img: &Gray, tpl: &Gray) -> (usize, usize, Vec<f32>) {
-    if tpl.w > img.w || tpl.h > img.h || tpl.is_empty() {
-        return (0, 0, Vec::new());
-    }
-    let (rw, rh) = (img.w - tpl.w + 1, img.h - tpl.h + 1);
-    let n = (tpl.w * tpl.h) as f64;
-    let t_mean = tpl.data.iter().map(|&v| v as f64).sum::<f64>() / n;
-    let tz: Vec<f64> = tpl.data.iter().map(|&v| v as f64 - t_mean).collect();
-    let t_norm = tz.iter().map(|v| v * v).sum::<f64>().sqrt();
-    // sommes et sommes des carrés intégrales de l'image
-    let iw = img.w + 1;
-    let mut s1 = vec![0f64; iw * (img.h + 1)];
-    let mut s2 = vec![0f64; iw * (img.h + 1)];
-    for y in 0..img.h {
-        let (mut r1, mut r2) = (0f64, 0f64);
-        for x in 0..img.w {
-            let v = img.data[y * img.w + x] as f64;
-            r1 += v;
-            r2 += v * v;
-            s1[(y + 1) * iw + x + 1] = s1[y * iw + x + 1] + r1;
-            s2[(y + 1) * iw + x + 1] = s2[y * iw + x + 1] + r2;
+    TemplateMatcher::new(img).match_tpl(tpl)
+}
+
+/// Recherche d'un ou plusieurs motifs dans la même image (TM_CCOEFF_NORMED).
+/// Grandes images : corrélation par FFT (transformée de l'image calculée une seule fois).
+pub struct TemplateMatcher<'a> {
+    img: &'a Gray,
+    s1: Vec<f64>,
+    s2: Vec<f64>,
+    fft: std::cell::RefCell<Option<(usize, usize, Vec<rustfft::num_complex::Complex<f64>>)>>,
+}
+
+fn fft2(buf: &mut [rustfft::num_complex::Complex<f64>], w: usize, h: usize, inverse: bool) {
+    use rustfft::FftPlanner;
+    let mut planner = FftPlanner::<f64>::new();
+    let row = if inverse { planner.plan_fft_inverse(w) } else { planner.plan_fft_forward(w) };
+    row.process(buf);
+    let col = if inverse { planner.plan_fft_inverse(h) } else { planner.plan_fft_forward(h) };
+    let mut tmp = vec![rustfft::num_complex::Complex::new(0.0, 0.0); h];
+    for x in 0..w {
+        for y in 0..h {
+            tmp[y] = buf[y * w + x];
+        }
+        col.process(&mut tmp);
+        for y in 0..h {
+            buf[y * w + x] = tmp[y];
         }
     }
-    let rect = |s: &[f64], x: usize, y: usize| {
-        s[(y + tpl.h) * iw + x + tpl.w] - s[y * iw + x + tpl.w] - s[(y + tpl.h) * iw + x] + s[y * iw + x]
-    };
-    let mut out = vec![0f32; rw * rh];
-    for y in 0..rh {
-        for x in 0..rw {
-            let mut num = 0f64;
-            for ty in 0..tpl.h {
-                let row = &img.data[(y + ty) * img.w + x..(y + ty) * img.w + x + tpl.w];
-                let trow = &tz[ty * tpl.w..(ty + 1) * tpl.w];
-                for (a, b) in row.iter().zip(trow) {
-                    num += *a as f64 * b;
+}
+
+impl<'a> TemplateMatcher<'a> {
+    pub fn new(img: &'a Gray) -> Self {
+        let iw = img.w + 1;
+        let mut s1 = vec![0f64; iw * (img.h + 1)];
+        let mut s2 = vec![0f64; iw * (img.h + 1)];
+        for y in 0..img.h {
+            let (mut r1, mut r2) = (0f64, 0f64);
+            for x in 0..img.w {
+                let v = img.data[y * img.w + x] as f64;
+                r1 += v;
+                r2 += v * v;
+                s1[(y + 1) * iw + x + 1] = s1[y * iw + x + 1] + r1;
+                s2[(y + 1) * iw + x + 1] = s2[y * iw + x + 1] + r2;
+            }
+        }
+        Self { img, s1, s2, fft: std::cell::RefCell::new(None) }
+    }
+
+    /// Somme de I×(T - moyenne T) pour chaque position valide.
+    fn correlate(&self, tz: &[f64], tw: usize, th: usize, rw: usize, rh: usize) -> Vec<f64> {
+        let img = self.img;
+        if (rw * rh) as f64 * (tw * th) as f64 <= 4.0e7 {
+            let mut out = vec![0f64; rw * rh];
+            for y in 0..rh {
+                for x in 0..rw {
+                    let mut num = 0f64;
+                    for ty in 0..th {
+                        let row = &img.data[(y + ty) * img.w + x..(y + ty) * img.w + x + tw];
+                        let trow = &tz[ty * tw..(ty + 1) * tw];
+                        for (a, b) in row.iter().zip(trow) {
+                            num += *a as f64 * b;
+                        }
+                    }
+                    out[y * rw + x] = num;
                 }
             }
-            let sum = rect(&s1, x, y);
-            let sq = rect(&s2, x, y);
-            let t = (sq - sum * sum / n).max(0.0).sqrt() * t_norm;
-            let r = if num.abs() < t {
-                num / t
-            } else if num.abs() < t * 1.125 {
-                num.signum()
-            } else {
-                0.0
-            };
-            out[y * rw + x] = r as f32;
+            return out;
+        }
+        use rustfft::num_complex::Complex;
+        let (pw, ph) = (img.w.next_power_of_two(), img.h.next_power_of_two());
+        {
+            let mut cache = self.fft.borrow_mut();
+            if cache.as_ref().map_or(true, |c| c.0 != pw || c.1 != ph) {
+                let mut buf = vec![Complex::new(0.0, 0.0); pw * ph];
+                for y in 0..img.h {
+                    for x in 0..img.w {
+                        buf[y * pw + x].re = img.data[y * img.w + x] as f64;
+                    }
+                }
+                fft2(&mut buf, pw, ph, false);
+                *cache = Some((pw, ph, buf));
+            }
+        }
+        let cache = self.fft.borrow();
+        let fi = &cache.as_ref().unwrap().2;
+        let mut buf = vec![Complex::new(0.0, 0.0); pw * ph];
+        for y in 0..th {
+            for x in 0..tw {
+                buf[y * pw + x].re = tz[y * tw + x];
+            }
+        }
+        fft2(&mut buf, pw, ph, false);
+        for (b, i) in buf.iter_mut().zip(fi) {
+            *b = i * b.conj();
+        }
+        fft2(&mut buf, pw, ph, true);
+        let norm = (pw * ph) as f64;
+        let mut out = vec![0f64; rw * rh];
+        for y in 0..rh {
+            for x in 0..rw {
+                out[y * rw + x] = buf[y * pw + x].re / norm;
+            }
+        }
+        out
+    }
+
+    pub fn match_tpl(&self, tpl: &Gray) -> (usize, usize, Vec<f32>) {
+        let img = self.img;
+        if tpl.w > img.w || tpl.h > img.h || tpl.is_empty() {
+            return (0, 0, Vec::new());
+        }
+        let (rw, rh) = (img.w - tpl.w + 1, img.h - tpl.h + 1);
+        let n = (tpl.w * tpl.h) as f64;
+        let t_mean = tpl.data.iter().map(|&v| v as f64).sum::<f64>() / n;
+        let tz: Vec<f64> = tpl.data.iter().map(|&v| v as f64 - t_mean).collect();
+        let t_norm = tz.iter().map(|v| v * v).sum::<f64>().sqrt();
+        let nums = self.correlate(&tz, tpl.w, tpl.h, rw, rh);
+        let iw = img.w + 1;
+        let rect = |s: &[f64], x: usize, y: usize| {
+            s[(y + tpl.h) * iw + x + tpl.w] - s[y * iw + x + tpl.w] - s[(y + tpl.h) * iw + x] + s[y * iw + x]
+        };
+        let mut out = vec![0f32; rw * rh];
+        for y in 0..rh {
+            for x in 0..rw {
+                let num = nums[y * rw + x];
+                let sum = rect(&self.s1, x, y);
+                let sq = rect(&self.s2, x, y);
+                let t = (sq - sum * sum / n).max(0.0).sqrt() * t_norm;
+                let r = if num.abs() < t {
+                    num / t
+                } else if num.abs() < t * 1.125 {
+                    num.signum()
+                } else {
+                    0.0
+                };
+                out[y * rw + x] = r as f32;
+            }
+        }
+        (rw, rh, out)
+    }
+
+    /// Meilleur score et sa position, ou -1 si le motif ne rentre pas.
+    pub fn best(&self, tpl: &Gray) -> (f32, (usize, usize)) {
+        let (rw, _, s) = self.match_tpl(tpl);
+        match max_loc(rw, &s) {
+            Some((v, x, y)) => (v, (x, y)),
+            None => (-1.0, (0, 0)),
         }
     }
-    (rw, rh, out)
 }
 
 /// Meilleur score et sa position (cv2.minMaxLoc, 1er maximum en balayage).
@@ -665,6 +820,21 @@ mod tests {
         let (best, x, y) = max_loc(rw, &s).unwrap();
         assert!((best - 1.0).abs() < 1e-5);
         assert_eq!((x, y), (7, 3));
+    }
+
+    #[test]
+    fn fft_matches_direct() {
+        let mut img = Gray::new(700, 300, 0);
+        let mut seed = 7u32;
+        for v in img.data.iter_mut() {
+            seed = seed.wrapping_mul(1103515245).wrapping_add(12345);
+            *v = (seed >> 16) as u8;
+        }
+        let tpl = img.crop(410, 120, 160, 40); // assez grand pour passer par la FFT
+        let m = TemplateMatcher::new(&img);
+        let (best, (x, y)) = m.best(&tpl);
+        assert!((best - 1.0).abs() < 1e-4, "{best}");
+        assert_eq!((x, y), (410, 120));
     }
 
     #[test]
