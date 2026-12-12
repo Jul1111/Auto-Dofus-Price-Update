@@ -13,6 +13,7 @@ use dph_core::hotkeys::HotkeyPoller;
 use dph_core::ocr::Ocr;
 use dph_core::pricing::{compute_price, floor_price};
 use dph_core::tesseract::Tesseract;
+use dph_core::sync::LockExt;
 use dph_core::{anchor, autocal, paths, platform};
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -76,11 +77,11 @@ impl App {
         );
         {
             let h = handle.clone();
-            *engine.progress.lock().unwrap() = Some(Box::new(move |r: &ActionResult| {
+            *engine.progress.lock_safe() = Some(Box::new(move |r: &ActionResult| {
                 let _ = h.emit("row", r);
             }));
             let h = handle.clone();
-            *engine.on_loop_progress.lock().unwrap() = Some(Box::new(move |p| {
+            *engine.on_loop_progress.lock_safe() = Some(Box::new(move |p| {
                 let _ = h.emit("loop", p);
             }));
         }
@@ -108,7 +109,7 @@ impl App {
     }
 
     pub fn enqueue(&self, action: &str, from_hotkey: bool) {
-        let _ = self.jobs.lock().unwrap().send(Job { action: action.to_string(), at: Instant::now(), from_hotkey });
+        let _ = self.jobs.lock_safe().send(Job { action: action.to_string(), at: Instant::now(), from_hotkey });
     }
 
     /// (Ré)enregistre tous les raccourcis globaux depuis la configuration.
@@ -258,7 +259,7 @@ fn spawn_worker(h: AppHandle, engine: Arc<PriceEngine>, busy: Arc<AtomicBool>, r
 }
 
 fn emit_result(h: &AppHandle, engine: &PriceEngine, action: &str, r: &ActionResult) {
-    let anchor_msg = std::mem::take(&mut *engine.last_anchor_msg.lock().unwrap());
+    let anchor_msg = std::mem::take(&mut *engine.last_anchor_msg.lock_safe());
     if !anchor_msg.is_empty() {
         emit_log(h, "info", format!("[Repère] {anchor_msg}"));
     }

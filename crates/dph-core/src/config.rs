@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::paths;
+use crate::sync::LockExt;
 
 pub const CONFIG_VERSION: i64 = 7;
 pub const DEFAULT_PROFILE: &str = "Principal";
@@ -469,7 +470,7 @@ impl Config {
 
     /// Enregistrement atomique (fichier temporaire puis remplacement), un à la fois.
     pub fn save(&mut self, path: &Path) -> std::io::Result<()> {
-        let _guard = CONFIG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = CONFIG_LOCK.lock_safe();
         let data = self.profile_data();
         let name = self.profile.clone();
         self.profiles.insert(name, data);

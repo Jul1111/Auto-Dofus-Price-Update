@@ -6,6 +6,7 @@ use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::img::Bgr;
+use crate::sync::LockExt;
 
 /// Un prix de vente vu ou posé est oublié après 2 jours.
 pub const MY_PRICES_TTL: f64 = 2.0 * 86400.0;
@@ -81,7 +82,7 @@ impl MyPrices {
     pub fn has(&self, key: Option<&str>, lot: i64, price: Option<i64>, short_ttl: f64) -> bool {
         let Some(price) = price else { return false };
         let t = now();
-        let mut g = self.inner.lock().unwrap();
+        let mut g = self.inner.lock_safe();
         if let Some(k) = key {
             if let Some(ts) = g.load(&self.path).get(&format!("{k}|{lot}")).and_then(|m| m.get(&price.to_string())) {
                 if t - ts <= MY_PRICES_TTL {
@@ -97,7 +98,7 @@ impl MyPrices {
 
     /// Après un parcours COMPLET de « mes ventes » : seules les ventes vues existent encore.
     pub fn keep_only(&self, listed: &std::collections::HashSet<(String, i64, i64)>) -> usize {
-        let mut g = self.inner.lock().unwrap();
+        let mut g = self.inner.lock_safe();
         let mut removed = 0;
         let data = g.load(&self.path);
         for (k, prices) in data.iter_mut() {
@@ -121,7 +122,7 @@ impl MyPrices {
     /// Note une de tes ventes à `price`. `replaces` = son ancien prix (modifiée).
     pub fn add(&self, key: Option<&str>, lot: i64, price: Option<i64>, sure: bool, replaces: Option<i64>) {
         let Some(price) = price else { return };
-        let mut g = self.inner.lock().unwrap();
+        let mut g = self.inner.lock_safe();
         g.short.insert((key.map(String::from), lot, price), now());
         let Some(k) = key.filter(|_| sure) else { return };
         let entry = g.load(&self.path).entry(format!("{k}|{lot}")).or_default();

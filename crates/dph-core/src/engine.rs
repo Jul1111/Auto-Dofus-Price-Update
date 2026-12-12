@@ -19,6 +19,7 @@ use crate::history::log_history;
 use crate::img::{rect_from_points, Bgr, Point, Region};
 use crate::my_prices::{item_key, now, MyPrices};
 use crate::ocr::{detect_rows, mine_regions, same_row, secs, surer, vote_mine, OcrEngine, Reading, ScreenRead, MINE_SURE, RELIST_READ_TRIES};
+use crate::sync::LockExt;
 use crate::pricing::{check_coherence, compute_price, derive_price, fmt0, floor_price, pick_best_lot};
 
 pub const AUTO_RECAL_RETRY: f64 = 30.0;
@@ -271,12 +272,12 @@ impl PriceEngine {
 
     /// Copie des réglages actuels.
     pub fn config(&self) -> Config {
-        self.cfg.lock().unwrap().clone()
+        self.cfg.lock_safe().clone()
     }
 
     /// Modifie les réglages et les enregistre.
     pub fn update_config(&self, f: impl FnOnce(&mut Config)) {
-        let mut c = self.cfg.lock().unwrap();
+        let mut c = self.cfg.lock_safe();
         f(&mut c);
         self.save_locked(&mut c);
     }
@@ -290,7 +291,7 @@ impl PriceEngine {
     }
 
     fn try_busy(&self) -> Option<MutexGuard<'_, ()>> {
-        self.busy.try_lock().ok()
+        self.busy.try_lock_safe()
     }
 
     fn log(&self, action: &str, lot: Option<i64>, sel: Option<i64>, r: Option<&Reading>, new_p: Option<i64>, status: &str, cfg: &Config) {
@@ -307,12 +308,12 @@ impl PriceEngine {
 
     fn tick(&self, stage: &str, t0: Instant) -> Instant {
         let n = Instant::now();
-        *self.timing.lock().unwrap().entry(stage.to_string()).or_default() += n.duration_since(t0).as_secs_f64();
+        *self.timing.lock_safe().entry(stage.to_string()).or_default() += n.duration_since(t0).as_secs_f64();
         n
     }
 
     fn model(&self) -> crate::Result<Arc<Model>> {
-        let mut m = self.model.lock().unwrap();
+        let mut m = self.model.lock_safe();
         if m.is_none() {
             *m = Some(Arc::new(Model::load(&self.model_dir)?));
         }
@@ -334,7 +335,7 @@ impl PriceEngine {
     /// Retourne ("first", point) puis ("done", zone).
     pub fn calibrate_rect(&self, name: &str, pos: Option<Point>) -> (&'static str, Region) {
         let p = pos.unwrap_or_else(|| self.game.mouse_position());
-        let mut fp = self.first_point.lock().unwrap();
+        let mut fp = self.first_point.lock_safe();
         match fp.get(name) {
             Some(&(first, t)) if t.elapsed().as_secs_f64() <= 30.0 => {
                 fp.remove(name);
@@ -382,7 +383,7 @@ impl PriceEngine {
     /// 2 appuis : centre de la 1re ligne visible puis de la 2e -> position + hauteur de ligne.
     pub fn calibrate_rows(&self, pos: Option<Point>) -> Result<(&'static str, Point, i32), String> {
         let p = pos.unwrap_or_else(|| self.game.mouse_position());
-        let mut fp = self.first_point.lock().unwrap();
+        let mut fp = self.first_point.lock_safe();
         match fp.get("rows") {
             Some(&(first, t)) if t.elapsed().as_secs_f64() <= 30.0 => {
                 fp.remove("rows");
@@ -406,7 +407,7 @@ impl PriceEngine {
 
     /// Trouve l'HDV à l'écran et place TOUTES les zones du profil actif.
     pub fn calibrate_auto(&self) -> crate::Result<AutoCal> {
-        let _g = self.busy.lock().unwrap();
+        let _g = self.busy.lock_safe();
         self.autocal_now()
     }
 
@@ -415,14 +416,14 @@ impl PriceEngine {
         let screen = self.game.ocr.grab(b)?;
         let res = autocal::locate(&screen, (b.0, b.1), &*self.model()?);
         if res.ok {
-            let mut c = self.cfg.lock().unwrap();
+            let mut c = self.cfg.lock_safe();
             let anchor = anchor_path(&c, None);
             autocal::apply(&mut c, &res, &screen, (b.0, b.1), Some(&anchor))?;
             if let Some(w) = self.game.game_window_rect(&c) {
                 c.calib_window = Some(vec![w.0, w.1, w.2, w.3]);
             }
             self.save_locked(&mut c);
-            *self.autocal_failed.lock().unwrap() = 0.0;
+            *self.autocal_failed.lock_safe() = 0.0;
         }
         Ok(res)
     }
@@ -430,17 +431,17 @@ impl PriceEngine {
     /// Repère introuvable ou fenêtre du jeu redimensionnée : calibration automatique (~1 s).
     /// Échec : rien ne change, nouvel essai dans 30 s au plus tôt.
     fn auto_recalibrate(&self) -> bool {
-        if !self.config().auto_recalibrate || now() - *self.autocal_failed.lock().unwrap() < AUTO_RECAL_RETRY {
+        if !self.config().auto_recalibrate || now() - *self.autocal_failed.lock_safe() < AUTO_RECAL_RETRY {
             return false;
         }
         match self.autocal_now() {
             Ok(res) if res.ok => {
-                *self.last_anchor_msg.lock().unwrap() =
+                *self.last_anchor_msg.lock_safe() =
                     format!("Taille de l'HDV changée : calibration automatique refaite (taille ×{:.2}), zones recalées.", res.scale);
                 true
             }
             _ => {
-                *self.autocal_failed.lock().unwrap() = now();
+                *self.autocal_failed.lock_safe() = now();
                 false
             }
         }
@@ -468,13 +469,13 @@ impl PriceEngine {
         let found = match found {
             Ok(f) => f,
             Err(e) => {
-                *self.last_anchor_msg.lock().unwrap() = format!("Repère HDV : erreur ({e})");
+                *self.last_anchor_msg.lock_safe() = format!("Repère HDV : erreur ({e})");
                 return None;
             }
         };
         let Some((fx, fy)) = found else {
             if !self.auto_recalibrate() {
-                *self.last_anchor_msg.lock().unwrap() = "Repère HDV introuvable : HDV fermé ou caché ? Zones inchangées.".into();
+                *self.last_anchor_msg.lock_safe() = "Repère HDV introuvable : HDV fermé ou caché ? Zones inchangées.".into();
             }
             return None;
         };
@@ -489,7 +490,7 @@ impl PriceEngine {
                 *w = vec![cur.0, cur.1, cur.2, cur.3];
             }
         });
-        *self.last_anchor_msg.lock().unwrap() = format!("HDV déplacé de ({dx:+}, {dy:+}) px : zones recalées.");
+        *self.last_anchor_msg.lock_safe() = format!("HDV déplacé de ({dx:+}, {dy:+}) px : zones recalées.");
         Some((dx, dy))
     }
 
@@ -536,9 +537,9 @@ impl PriceEngine {
     // ---------------------------------------------------------------- mes ventes (F3)
 
     fn relist_one(&self, auto: bool) -> crate::Result<ActionResult> {
-        *self.row_ctx.lock().unwrap() = RowCtx::default();
+        *self.row_ctx.lock_safe() = RowCtx::default();
         let mut res = self.relist_row(auto)?;
-        let ctx = self.row_ctx.lock().unwrap();
+        let ctx = self.row_ctx.lock_safe();
         res.old_price = ctx.old;
         res.item_img = ctx.img.clone();
         Ok(res)
@@ -575,7 +576,7 @@ impl PriceEngine {
         let name_img = self.grab_name(&cfg); // avant « Modifier » : le panneau se vide ensuite
         let key = item_key(name_img.as_ref());
         {
-            let mut ctx = self.row_ctx.lock().unwrap();
+            let mut ctx = self.row_ctx.lock_safe();
             ctx.img = name_img;
             ctx.key = key.clone();
         }
@@ -621,7 +622,7 @@ impl PriceEngine {
                 eprintln!("[Champ] Prix actuel relu : {voted} (lecture rapide {mine_v} ; lectures : {detail}).");
                 if cfg.fast_digits {
                     if let Some(img) = ocr.mine_field_image(&cfg, 4)? {
-                        ocr.digits.lock().unwrap().correct(&img, &voted.to_string());
+                        ocr.digits.lock_safe().correct(&img, &voted.to_string());
                     }
                 }
                 mine = Reading::new(Some(voted), mine.confidence.max(cfg.min_confidence));
@@ -629,7 +630,7 @@ impl PriceEngine {
             }
         }
         let head = format!("[{tag}] Lot {lot} | prix actuel {mine_v} | moins cher {top_v}");
-        self.row_ctx.lock().unwrap().old = Some(mine_v);
+        self.row_ctx.lock_safe().old = Some(mine_v);
         if key.is_some() && mine.confidence >= cfg.min_confidence {
             self.my_prices.add(key.as_deref(), lot, Some(mine_v), true, None); // une de tes ventes est à ce prix
         }
@@ -710,9 +711,9 @@ impl PriceEngine {
         }
         let t_now = now();
         let forced = !auto
-            && self.pending.lock().unwrap().is_some_and(|(l, p, t)| (l, p) == (-lot, new_p) && t_now - t <= cfg.confirm_window);
+            && self.pending.lock_safe().is_some_and(|(l, p, t)| (l, p) == (-lot, new_p) && t_now - t <= cfg.confirm_window);
         if !problems.is_empty() && !forced {
-            *self.pending.lock().unwrap() = Some((-lot, new_p, t_now)); // lot négatif : pas F1
+            *self.pending.lock_safe() = Some((-lot, new_p, t_now)); // lot négatif : pas F1
             self.game.input_price(new_p, &cfg, false, false)?;
             self.log("read", Some(lot), Some(lot), Some(&top), Some(new_p), "relist_suspect", &cfg);
             let more = if auto { String::new() } else { format!(" Appuyer à nouveau dans les {} s pour forcer.", fmt0(cfg.confirm_window)) };
@@ -721,7 +722,7 @@ impl PriceEngine {
                 .price(Some(new_p))
                 .hint("Suspect"));
         }
-        *self.pending.lock().unwrap() = None;
+        *self.pending.lock_safe() = None;
         t0 = Instant::now();
         self.game.input_price(new_p, &cfg, true, false)?;
         sleep(secs(0.06));
@@ -744,7 +745,7 @@ impl PriceEngine {
         self.my_prices.add(key.as_deref(), lot, Some(new_p), false, None); // sûr une fois confirmé
         ocr.wait_change(Some(mine_box), Some(&before), cfg.relist_delay, 0.05);
         // Après « Modifier », le jeu désélectionne la vente : panneau vide = modification acceptée.
-        *self.dialog.lock().unwrap() = None;
+        *self.dialog.lock_safe() = None;
         let mut check = self.await_new_price(&cfg, Some(mine_v), Some(new_p))?;
         if self.dialog_state().is_none() && check.value.is_some() {
             self.confirm_dialog(&cfg); // panneau pas vidé : fenêtre apparue entre-temps ?
@@ -794,7 +795,7 @@ impl PriceEngine {
     }
 
     fn dialog_state(&self) -> Option<Dialog> {
-        *self.dialog.lock().unwrap()
+        *self.dialog.lock_safe()
     }
 
     /// Champ « Prix du lot » après « Modifier » : tant que l'ancien (ou le nouveau) prix est
@@ -829,12 +830,12 @@ impl PriceEngine {
             while Instant::now() < end {
                 sleep(secs(0.1));
                 if self.game.find_confirm_dialog(cfg, None).is_none() {
-                    *self.dialog.lock().unwrap() = Some(Dialog::Ok);
+                    *self.dialog.lock_safe() = Some(Dialog::Ok);
                     return Some(Dialog::Ok);
                 }
             }
         }
-        *self.dialog.lock().unwrap() = Some(Dialog::Open);
+        *self.dialog.lock_safe() = Some(Dialog::Open);
         Some(Dialog::Open)
     }
 
@@ -937,7 +938,7 @@ impl PriceEngine {
     }
 
     fn report(&self, p: LoopProgress) {
-        if let Some(cb) = self.on_loop_progress.lock().unwrap().as_ref() {
+        if let Some(cb) = self.on_loop_progress.lock_safe().as_ref() {
             cb(&p);
         }
     }
@@ -986,7 +987,7 @@ impl PriceEngine {
         let mine_box = mine_regions(&cfg).first().copied();
         let stats0 = (ocr.stats(OcrEngine::Digits), ocr.stats(OcrEngine::Tesseract));
         let mut changes: Vec<RowChange> = Vec::new();
-        self.timing.lock().unwrap().clear();
+        self.timing.lock_safe().clear();
         let t_start = Instant::now();
         let mut stop = "fin de la liste".to_string();
         self.stop_requested.store(false, Ordering::Relaxed);
@@ -998,7 +999,7 @@ impl PriceEngine {
         }
         let mut listed: HashSet<(String, i64, i64)> = HashSet::new();
         let mut listed_ok = from_top && seen < 0;
-        if cfg.count_region.is_some() && from_top && self.on_loop_progress.lock().unwrap().is_some() {
+        if cfg.count_region.is_some() && from_top && self.on_loop_progress.lock_safe().is_some() {
             total = ocr.read_counter(&cfg).ok().flatten().map(|c| c.0);
         }
         let outcome: Result<(), Stop> = (|| {
@@ -1045,7 +1046,7 @@ impl PriceEngine {
                         }
                         done += 1;
                         listed_ok = listed_ok && self.note_listed(&mut listed, &res);
-                        if let Some(cb) = self.progress.lock().unwrap().as_ref() {
+                        if let Some(cb) = self.progress.lock_safe().as_ref() {
                             cb(&res);
                         }
                         if res.level != Level::Ok {
@@ -1177,7 +1178,7 @@ impl PriceEngine {
         let tess_n = ocr.stats(OcrEngine::Tesseract) - stats0.1;
         let mut detail = if fast_n + tess_n > 0 { format!(" | lecture rapide {fast_n}/{}", fast_n + tess_n) } else { String::new() };
         let secs_total = t_start.elapsed().as_secs_f64();
-        detail += &format!(" | {}", timing_text(secs_total, done, &self.timing.lock().unwrap()));
+        detail += &format!(" | {}", timing_text(secs_total, done, &self.timing.lock_safe()));
         if !bad.is_empty() {
             detail += &format!(
                 " | {} ligne(s) douteuse(s) NON modifiée(s), à faire avec F3 : {}",
@@ -1204,7 +1205,7 @@ impl PriceEngine {
 
     /// Note la vente de cette ligne (clé, lot, prix actuel). Faux si on ne le sait pas.
     fn note_listed(&self, listed: &mut HashSet<(String, i64, i64)>, res: &ActionResult) -> bool {
-        let key = self.row_ctx.lock().unwrap().key.clone();
+        let key = self.row_ctx.lock_safe().key.clone();
         let modified = res.level == Level::Ok && res.message.contains("modifié");
         let price = if modified { res.new_price } else { res.old_price };
         match (key, res.lot, price) {
@@ -1351,7 +1352,7 @@ impl PriceEngine {
 
     /// Test de lecture (bouton « Lire ») : tableau, quantité, compteur, ton prix.
     pub fn read_only(&self) -> crate::Result<ScreenRead> {
-        let _g = self.busy.lock().unwrap();
+        let _g = self.busy.lock_safe();
         self.reanchor();
         let cfg = self.config();
         let mut sr = self.read_screen(&cfg, false)?;
@@ -1461,9 +1462,9 @@ impl PriceEngine {
             if floored { format!(" (plancher {} du prix moyen {})", pct0(cfg.floor_ratio), opt(sr.avg)) } else { String::new() }
         );
         let t_now = now();
-        let forced = self.pending.lock().unwrap().is_some_and(|(l, p, t)| (l, p) == (lot, new_p) && t_now - t <= cfg.confirm_window);
+        let forced = self.pending.lock_safe().is_some_and(|(l, p, t)| (l, p) == (lot, new_p) && t_now - t <= cfg.confirm_window);
         if !problems.is_empty() && !forced {
-            *self.pending.lock().unwrap() = Some((lot, new_p, t_now));
+            *self.pending.lock_safe() = Some((lot, new_p, t_now));
             self.game.input_price(new_p, &cfg, false, false)?;
             self.log("read", Some(lot), sel, Some(&r), Some(new_p), "suspect", &cfg);
             return Ok(ActionResult::new(
@@ -1475,7 +1476,7 @@ impl PriceEngine {
             .price(Some(new_p))
             .hint("Suspect : appuyer à nouveau pour forcer"));
         }
-        *self.pending.lock().unwrap() = None;
+        *self.pending.lock_safe() = None;
         let paste = cfg.auto_paste || forced || force_validate;
         let validate = (cfg.auto_validate || force_validate) && !forced && problems.is_empty();
         let done = self.game.input_price(new_p, &cfg, paste, validate)?;

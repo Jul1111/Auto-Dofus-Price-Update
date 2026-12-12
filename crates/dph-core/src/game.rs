@@ -9,6 +9,7 @@ use crate::error::{Error, Result};
 use crate::img::{gaussian_blur, half_area, resize_area, Bgr, Gray, Point, Region, TemplateMatcher};
 use crate::ocr::{mine_regions, secs, Ocr};
 use crate::platform::{Input, Key};
+use crate::sync::LockExt;
 
 // --------------------------------------------------------------------------------------------
 // Fenêtre du jeu, profils par personnage (fonctions pures)
@@ -151,7 +152,7 @@ impl Game {
 
     /// Annule la restauration en attente ; mémorise le presse-papier de l'utilisateur.
     fn take_clipboard(&self, restore: bool) {
-        let mut c = self.clip.lock().unwrap();
+        let mut c = self.clip.lock_safe();
         if c.pending != 0 {
             c.pending = 0; // restauration en attente : garder l'ancien texte
         } else if restore {
@@ -160,7 +161,7 @@ impl Game {
     }
 
     fn schedule_restore(&self, delay: f64) {
-        let mut c = self.clip.lock().unwrap();
+        let mut c = self.clip.lock_safe();
         if c.saved.is_none() {
             return;
         }
@@ -171,7 +172,7 @@ impl Game {
         let (clip, input) = (self.clip.clone(), self.input.clone());
         std::thread::spawn(move || {
             sleep(secs(delay));
-            let mut c = clip.lock().unwrap();
+            let mut c = clip.lock_safe();
             if c.pending == id {
                 if let Some(t) = c.saved.take() {
                     input.clipboard_set(&t);
@@ -288,7 +289,7 @@ impl Game {
             if second.value == Some(expected) && second.confidence >= 80.0 {
                 eprintln!("[Champ] Lecture rapide {got:?} corrigée par Tesseract : {expected}.");
                 if let Some(img) = self.ocr.mine_field_image(cfg, 4)? {
-                    let n = self.ocr.digits.lock().unwrap().correct(&img, &expected.to_string());
+                    let n = self.ocr.digits.lock_safe().correct(&img, &expected.to_string());
                     if n > 0 {
                         eprintln!("[Chiffres] {n} modèle(s) faux retiré(s) (ils faisaient lire {got:?}).");
                     }
@@ -390,7 +391,7 @@ impl Game {
         let small = gaussian_blur(&half_area(&img.to_gray()), 1.0);
         let matcher = TemplateMatcher::new(&small);
         let hint = if cfg.relist_step > 0 { cfg.relist_step as f64 / MODEL_ROW_STEP } else { 1.0 };
-        let mut scales: Vec<f64> = self.confirm_scale.lock().unwrap().iter().copied().collect();
+        let mut scales: Vec<f64> = self.confirm_scale.lock_safe().iter().copied().collect();
         scales.extend([1.0, 0.95, 1.05, 0.9, 1.1].iter().map(|f| hint * f));
         for sc in scales {
             let (w, h) = crate::img::scaled_size(base.w, base.h, sc / 2.0);
@@ -400,7 +401,7 @@ impl Game {
             }
             let (score, (x, y)) = matcher.best(&t);
             if score >= CONFIRM_MIN {
-                *self.confirm_scale.lock().unwrap() = Some(sc);
+                *self.confirm_scale.lock_safe() = Some(sc);
                 return Some((origin.0 + 2 * x as i32, origin.1 + 2 * y as i32));
             }
         }

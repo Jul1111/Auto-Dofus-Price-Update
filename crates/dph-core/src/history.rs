@@ -6,6 +6,7 @@ use std::sync::Mutex;
 
 use crate::config::Config;
 use crate::ocr::Reading;
+use crate::sync::LockExt;
 
 pub const HISTORY_HEADER: [&str; 13] = [
     "ts", "datetime", "action", "lot", "selected_qty", "read_price", "confidence", "new_price", "status", "mode", "value",
@@ -48,7 +49,7 @@ pub fn log_history(path: &Path, action: &str, lot: Option<i64>, selected: Option
 }
 
 fn write_row(path: &Path, row: &[String]) -> std::io::Result<()> {
-    let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _g = LOCK.lock_safe();
     if path.exists() {
         let mut rd = csv::ReaderBuilder::new().has_headers(false).flexible(true).from_path(path)?;
         let header: Option<Vec<String>> = rd.records().next().and_then(|r| r.ok()).map(|r| r.iter().map(String::from).collect());

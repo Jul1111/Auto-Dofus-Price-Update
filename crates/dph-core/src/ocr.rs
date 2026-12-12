@@ -14,6 +14,7 @@ use crate::error::Result;
 use crate::img::{self, components, dilate3, median_u8, otsu_threshold, resize_cubic, Bgr, Gray, Region};
 use crate::pricing::Prices;
 use crate::screen::Screen;
+use crate::sync::LockExt;
 use crate::tesseract::{count_args, ocr_args, OcrData, Tesseract};
 
 pub const BORDER: usize = 10;
@@ -582,7 +583,7 @@ impl Ocr {
 
     /// Lecture rapide possible dès le premier lancement (modèles de chiffres fournis).
     pub fn with_base_digits(self) -> Self {
-        self.digits.lock().unwrap().load_base();
+        self.digits.lock_safe().load_base();
         self
     }
 
@@ -597,14 +598,14 @@ impl Ocr {
     }
 
     pub fn stats(&self, e: OcrEngine) -> usize {
-        self.engine_stats.lock().unwrap().get(&e).copied().unwrap_or(0)
+        self.engine_stats.lock_safe().get(&e).copied().unwrap_or(0)
     }
 
     /// Lecture rapide si les chiffres sont appris et tous reconnus avec certitude ; sinon
     /// Tesseract (qui sert aussi à apprendre). Contrôle croisé régulier.
     fn ocr(&self, comp: &Gray, bounds: &[(usize, usize)], cfg: &Config, force_tesseract: bool) -> Result<(OcrData, OcrEngine)> {
         let fast = if cfg.fast_digits && !force_tesseract {
-            self.digits.lock().unwrap().read_data(comp, Some(bounds))
+            self.digits.lock_safe().read_data(comp, Some(bounds))
         } else {
             None
         };
@@ -616,7 +617,7 @@ impl Ocr {
         }
         let data = self.tess()?.image_to_data(comp, &ocr_args())?;
         if cfg.fast_digits {
-            let mut dr = self.digits.lock().unwrap();
+            let mut dr = self.digits.lock_safe();
             if let Some(f) = &fast {
                 if digits_disagree(f, &data, bounds) {
                     eprintln!("[Chiffres] Contrôle : désaccord avec Tesseract, modèles réinitialisés.");
@@ -662,7 +663,7 @@ impl Ocr {
             res = parse_screen(&data, &bounds, inner_w, cfg, regions.len(), has_mine);
         }
         res.engine = engine;
-        *self.engine_stats.lock().unwrap().entry(engine).or_default() += 1;
+        *self.engine_stats.lock_safe().entry(engine).or_default() += 1;
         Ok(res)
     }
 
@@ -690,7 +691,7 @@ impl Ocr {
         let Some(img) = self.mine_field_image(cfg, scale)? else { return Ok(Reading::none()) };
         let band = (0, img.h);
         if cfg.fast_digits && !tesseract_only {
-            if let Some(fast) = self.digits.lock().unwrap().read_data(&img, Some(&[band])) {
+            if let Some(fast) = self.digits.lock_safe().read_data(&img, Some(&[band])) {
                 let r = parse_number(&fast, band);
                 if r.value.is_some() {
                     return Ok(r);

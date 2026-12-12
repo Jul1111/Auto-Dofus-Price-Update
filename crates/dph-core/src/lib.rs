@@ -20,6 +20,7 @@ pub mod paths;
 pub mod platform;
 pub mod pricing;
 pub mod screen;
+pub mod sync;
 pub mod tesseract;
 
 pub use config::Config;
