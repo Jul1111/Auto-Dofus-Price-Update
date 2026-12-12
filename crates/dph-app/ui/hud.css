@@ -1,31 +1,35 @@
-/* HUD : panneau translucide par-dessus le jeu. Les clics le traversent.
-   Mêmes tokens que la fenêtre principale (tokens.css) ; --fs et --op sont réglés par hud.js
-   selon la taille et l'opacité choisies dans Options. Les dimensions sont en em pour suivre --fs. */
-:root { --fs: 12px; --op: .9; }
-html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none;
-  font: var(--fs)/1.35 var(--font); color: var(--text); }
-body { display: flex; justify-content: flex-end; align-items: flex-start; padding: 6px; box-sizing: border-box; }
-.hud {
-  display: flex; align-items: center; gap: .8em; max-width: 100%;
-  padding: .75em 1.1em; border-radius: var(--radius-md);
-  background: var(--hud-bg);
-  border: 1px solid var(--edge);
-  box-shadow: var(--shadow-hud), var(--sheen);
-  backdrop-filter: var(--blur-hud); -webkit-backdrop-filter: var(--blur-hud);
-  transition: opacity var(--dur-slow) ease, transform var(--dur-slow) var(--ease);
-}
-.hud.pill { border-radius: var(--radius-full); padding: .5em 1.1em; }
-.hud.minimal { background: transparent; border-color: transparent; box-shadow: none; backdrop-filter: none; text-shadow: var(--text-shadow-hud); }
-.hud.gone { opacity: 0; transform: translateY(-6px); }
-.dot { width: .75em; height: .75em; border-radius: 50%; background: var(--idle); flex: none; transition: background var(--dur-base), box-shadow var(--dur-base); }
-.dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.error { background: var(--err); }
-.dot.busy { background: var(--accent); animation: breath 1.8s infinite ease-in-out; }
-.dot.pulse { animation: pulse .6s ease-out; }
-@keyframes breath { 50% { box-shadow: 0 0 0 .4em var(--accent-soft); } }
-@keyframes pulse { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--text) 50%, transparent); } to { box-shadow: 0 0 0 .7em transparent; } }
-.txt { min-width: 0; }
-.top { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
-.price { font: var(--fw-semibold) 1.6em/1.1 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: var(--tracking-tight); }
-.price:empty { display: none; }
-.price small { font-size: .55em; font-weight: var(--fw-medium); color: var(--muted); margin-left: .2em; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+/* HUD : petit panneau par-dessus le jeu (les clics le traversent). Même langage que la fenêtre
+   en mode OLED : carte noire, point d'état, prix en or, touche du raccourci. Jetons : tokens.css.
+   --op (opacité) et la taille sont réglés par hud.js d'après HUD_OPACITY et HUD_SIZE. */
+:root{--op:.9;--fs:12px}
+html,body{margin:0;height:100%;background:transparent;overflow:hidden;user-select:none}
+body{display:flex;justify-content:flex-end;align-items:flex-start;padding:8px;box-sizing:border-box;
+  font:500 var(--fs)/1.25 var(--font-sans);color:var(--text-1);-webkit-font-smoothing:antialiased}
+.hud{display:flex;align-items:center;gap:.85em;min-width:15em;max-width:100%;padding:.8em 1em;border-radius:12px;
+  background:rgb(7 8 13 / var(--op));border:1px solid color-mix(in srgb,var(--accent) 42%,transparent);
+  box-shadow:0 8px 24px rgba(0,0,0,.55),0 0 18px color-mix(in srgb,var(--accent) 12%,transparent);
+  backdrop-filter:blur(8px);transition:opacity 240ms ease,transform 240ms cubic-bezier(.16,1,.3,1)}
+.hud.small{--fs:11px} .hud.normal{--fs:12px} .hud.large{--fs:14px}
+.hud.pill{border-radius:999px;padding:.55em 1.1em}
+.hud.minimal{background:transparent;border-color:transparent;box-shadow:none;backdrop-filter:none;text-shadow:0 1px 3px #000,0 0 8px #000}
+.hud.gone{opacity:0;transform:translateY(-6px)}
+.hud.dot-only{min-width:0;padding:.6em}
+.dot{flex:none;width:.7em;height:.7em;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.dot.warn{background:var(--warn);box-shadow:0 0 8px var(--warn)}
+.dot.error{background:var(--err);box-shadow:0 0 8px var(--err)}
+.dot.busy{background:var(--accent);box-shadow:0 0 8px var(--accent);animation:breath 1.6s ease-in-out infinite}
+.dot.pulse{animation:pulse .6s ease-out}
+@keyframes breath{50%{box-shadow:0 0 0 .35em color-mix(in srgb,var(--accent) 25%,transparent)}}
+@keyframes pulse{from{box-shadow:0 0 0 0 color-mix(in srgb,var(--text-1) 50%,transparent)}to{box-shadow:0 0 0 .7em transparent}}
+.body{flex:1;min-width:0}
+.l1{font-size:1em;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.l2{display:flex;align-items:baseline;gap:.35em;margin-top:.15em;font:600 1.75em/1.05 var(--font-mono);color:var(--kamas);
+  text-shadow:0 0 10px color-mix(in srgb,var(--kamas) 50%,transparent);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.l2 small{font:500 .45em var(--font-sans);color:var(--text-2);letter-spacing:0;text-shadow:none}
+.l2:empty,.hist:empty{display:none}
+.hud.paused .l2{color:var(--warn);text-shadow:none;font-family:var(--font-sans);font-size:1.25em}
+.hist{display:flex;gap:.8em;margin-top:.3em;font:500 .9em var(--font-mono);color:var(--text-3)}
+.key{flex:none;align-self:flex-start;padding:.15em .45em;border-radius:5px;font:600 .9em var(--font-mono);color:var(--accent);
+  background:var(--surface-3);box-shadow:inset 0 -1px 0 var(--surface-4),0 0 0 1px color-mix(in srgb,var(--accent) 42%,transparent)}
+.key:empty{display:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none !important;transition:none !important}}

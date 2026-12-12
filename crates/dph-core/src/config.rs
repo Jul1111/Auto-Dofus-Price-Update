@@ -237,14 +237,14 @@ impl Default for Config {
             sound: true,
             calib_countdown: 3,
             ui_scale: 1.0,
-            ui_style: "glass".into(), // la version Rust est translucide par défaut
+            ui_style: "classic".into(), // rendu OLED (opaque) ; "glass" = Translucide
             glass_opacity: 0.6,
             window_geometry: String::new(),
             notify: true,
             first_steps: Vec::new(),
             sound_volume: 0.5,
-            theme: "dark".into(),
-            accent: "blue".into(),
+            theme: "dark".into(), // "dark" = toujours sombre ; "auto" = clair si le fond derrière est clair (Translucide)
+            accent: "amber".into(), // or des kamas
             ambience: "night".into(),
             animations: true,
             tray: true,

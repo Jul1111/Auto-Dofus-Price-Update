@@ -38,6 +38,9 @@ jobs:
       - name: Tests du moteur (dont OCR sur captures réelles et captures dégradées)
         run: cargo test -p dph-core --release
 
+      - name: Tests de l'application (commandes de l'interface)
+        run: cargo test -p dph-app --release
+
       - name: Outil de construction Tauri
         run: cargo install tauri-cli --version "^2" --locked
 
