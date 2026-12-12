@@ -173,6 +173,72 @@ pub fn set_glass(app: St) -> &'static str {
     }
 }
 
+/// Largeur (px) des bandes mesurées autour de la fenêtre principale.
+const BACKDROP_BAND: i32 = 48;
+
+/// Ce qu'il y a derrière la fenêtre, pour le mode Translucide : couleur moyenne, luminance et
+/// contraste des bandes juste à l'extérieur des bords de la fenêtre (la fenêtre elle-même
+/// masquerait le fond). `None` si la fenêtre est cachée ou couvre tout l'écran.
+#[tauri::command]
+pub fn backdrop_sample(app: St) -> Option<Value> {
+    let w = app.handle.get_webview_window("main")?;
+    if !w.is_visible().unwrap_or(false) || w.is_minimized().unwrap_or(false) {
+        return None;
+    }
+    let (pos, size) = (w.outer_position().ok()?, w.outer_size().ok()?);
+    let screen = app.engine.game.ocr.screen.clone();
+    let win = (pos.x, pos.y, size.width as i32, size.height as i32);
+    let imgs: Vec<_> = bands_around(win, screen.bounds(), BACKDROP_BAND)
+        .into_iter()
+        .filter_map(|r| screen.grab(r).ok())
+        .collect();
+    backdrop_stats(&imgs)
+}
+
+/// Bandes de `band` px autour de `win`, rognées aux limites de l'écran (vides retirées).
+fn bands_around(win: dph_core::img::Region, bounds: dph_core::img::Region, band: i32) -> Vec<dph_core::img::Region> {
+    let (x, y, w, h) = win;
+    let (bx, by, bw, bh) = bounds;
+    let clip = |(rx, ry, rw, rh): dph_core::img::Region| {
+        let (x0, y0) = (rx.max(bx), ry.max(by));
+        let (x1, y1) = ((rx + rw).min(bx + bw), (ry + rh).min(by + bh));
+        (x0, y0, x1 - x0, y1 - y0)
+    };
+    [(x - band, y, band, h), (x + w, y, band, h), (x, y - band, w, band), (x, y + h, w, band)]
+        .into_iter()
+        .map(clip)
+        .filter(|r| r.2 > 0 && r.3 > 0)
+        .collect()
+}
+
+/// Moyenne RGB, luminance relative moyenne (0–1) et écart-type de la luminance d'images BGR
+/// (un pixel sur trois dans chaque sens suffit).
+fn backdrop_stats(imgs: &[dph_core::img::Bgr]) -> Option<Value> {
+    let lin = |c: u8| {
+        let c = c as f64 / 255.0;
+        if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+    };
+    let (mut r, mut g, mut b, mut lums) = (0.0, 0.0, 0.0, Vec::new());
+    for img in imgs {
+        for y in (0..img.h).step_by(3) {
+            for x in (0..img.w).step_by(3) {
+                let [pb, pg, pr] = img.px(x, y);
+                r += pr as f64;
+                g += pg as f64;
+                b += pb as f64;
+                lums.push(0.2126 * lin(pr) + 0.7152 * lin(pg) + 0.0722 * lin(pb));
+            }
+        }
+    }
+    if lums.is_empty() {
+        return None;
+    }
+    let n = lums.len() as f64;
+    let lum = lums.iter().sum::<f64>() / n;
+    let sd = (lums.iter().map(|l| (l - lum).powi(2)).sum::<f64>() / n).sqrt();
+    Some(json!({ "r": (r / n).round(), "g": (g / n).round(), "b": (b / n).round(), "lum": lum, "sd": sd }))
+}
+
 /// Pourquoi `combo` ne peut pas devenir le raccourci `name` (None = accepté). Mêmes règles
 /// que la version Python.
 pub fn hotkey_problem(name: &str, combo: &str, hotkeys: &indexmap::IndexMap<String, String>) -> Option<String> {
@@ -234,4 +300,34 @@ pub fn stats(app: St) -> Value {
 #[tauri::command]
 pub fn quit(h: AppHandle) {
     h.exit(0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dph_core::img::Bgr;
+
+    #[test]
+    fn bands_are_clipped_to_the_screen() {
+        // Fenêtre collée en haut à gauche : pas de bande à gauche ni au-dessus.
+        let b = bands_around((0, 0, 100, 50), (0, 0, 1920, 1080), 48);
+        assert_eq!(b, vec![(100, 0, 48, 50), (0, 50, 100, 48)]);
+        // Fenêtre plein écran : rien à mesurer.
+        assert!(bands_around((0, 0, 1920, 1080), (0, 0, 1920, 1080), 48).is_empty());
+    }
+
+    #[test]
+    fn stats_of_flat_colours() {
+        let mut white = Bgr::new(6, 6);
+        white.data.iter_mut().for_each(|v| *v = 255);
+        let s = backdrop_stats(&[white]).unwrap();
+        assert_eq!(s["r"], 255.0);
+        assert!((s["lum"].as_f64().unwrap() - 1.0).abs() < 1e-9);
+        assert!(s["sd"].as_f64().unwrap() < 1e-9);
+
+        let black = Bgr::new(6, 6);
+        let s = backdrop_stats(&[black]).unwrap();
+        assert_eq!(s["lum"].as_f64().unwrap(), 0.0);
+        assert!(backdrop_stats(&[]).is_none());
+    }
 }

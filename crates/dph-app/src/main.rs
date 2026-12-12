@@ -59,6 +59,7 @@ fn main() {
             commands::open_data_dir,
             commands::preview_price,
             commands::set_glass,
+            commands::backdrop_sample,
             commands::stats,
             commands::quit,
         ])

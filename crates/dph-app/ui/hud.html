@@ -1,18 +1,20 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="utf-8">
-  <title>HUD</title>
-  <link rel="stylesheet" href="tokens.css">
-  <link rel="stylesheet" href="hud.css">
+<meta charset="utf-8">
+<title>HUD</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="hud.css">
 </head>
 <body>
-  <div class="hud card" id="hud">
-    <i class="dot" id="dot"></i>
-    <div class="txt">
-      <div class="top" id="top">Prêt</div>
-      <div class="price" id="price"></div>
+  <div class="hud card normal" id="hud" role="status" aria-live="polite">
+    <span class="dot" id="dot"></span>
+    <div class="body">
+      <div class="l1" id="l1">Prêt</div>
+      <div class="l2" id="l2"></div>
+      <div class="hist" id="hist"></div>
     </div>
+    <kbd class="key" id="key"></kbd>
   </div>
   <script src="hud.js"></script>
 </body>
