@@ -443,8 +443,17 @@ fn glass_mode(_: &WebviewWindow, _: &Config) -> &'static str {
 pub fn place_hud(h: &AppHandle, cfg: &Config) {
     let Some(hud) = h.get_webview_window("hud") else { return };
     if let Some(p) = cfg.hud_pos.as_ref().filter(|p| p.len() >= 2) {
-        let _ = hud.set_position(PhysicalPosition::new(p[0], p[1]));
-        return;
+        // Position enregistrée sur un écran débranché depuis : HUD invisible, on l'ignore.
+        let on_screen = hud.available_monitors().is_ok_and(|ms| {
+            ms.iter().any(|m| {
+                let (o, s) = (m.position(), m.size());
+                o.x <= p[0] && p[0] < o.x + s.width as i32 && o.y <= p[1] && p[1] < o.y + s.height as i32
+            })
+        });
+        if on_screen {
+            let _ = hud.set_position(PhysicalPosition::new(p[0], p[1]));
+            return;
+        }
     }
     if let Ok(Some(m)) = hud.primary_monitor() {
         let size = hud.outer_size().map(|s| s.width as i32).unwrap_or(300);

@@ -523,13 +523,14 @@ impl PriceEngine {
 
     /// F1 : une de tes ventes sélectionnée -> mise à jour (comme F3) ; sinon vente.
     pub fn smart(&self) -> ActionResult {
-        if self.config().smart_f1 {
-            self.reanchor();
-            if self.game.detect_panel(&self.config()) == Some("relist") {
-                return self.relist();
+        // Un seul recalage du repère (dans `guarded`), puis lecture du panneau.
+        self.guarded(|| {
+            if self.config().smart_f1 && self.game.detect_panel(&self.config()) == Some("relist") {
+                self.relist_one(false)
+            } else {
+                self.sell_inner(false, false, None)
             }
-        }
-        self.sell(false)
+        })
     }
 
     fn guarded(&self, f: impl FnOnce() -> crate::Result<ActionResult>) -> ActionResult {
