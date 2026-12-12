@@ -149,6 +149,7 @@ Prérequis : Rust stable, [Tesseract](https://github.com/UB-Mannheim/tesseract/w
 cargo fmt --all --check                                 # formatage (rustfmt.toml)
 cargo clippy --workspace --all-targets -- -D warnings   # lints, aucun avertissement accepté
 cargo test -p dph-core --release                        # tests du moteur, dont OCR sur captures réelles
+cargo test -p dph-app --release                         # tests des commandes de l'interface
 cd crates/dph-app
 cargo tauri dev                                         # lancer l'application
 cargo tauri build                                       # installeur NSIS dans target/release/bundle/nsis
