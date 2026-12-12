@@ -23,6 +23,7 @@ const kbdSeq = (combo, cls) => {
 
 /* ------------------------------------------------------------------ icônes (style Lucide) */
 const ICONS = {
+  download: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
   home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/>',
   list: '<path d="M9 6h12M9 12h12M9 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -169,6 +170,7 @@ const SETTINGS = [
   { key: "TRAY", page: "application", group: "Fenêtre", label: "Icône dans la zone de notification", type: "toggle" },
   { key: "TRAY_MINIMIZE", page: "application", group: "Fenêtre", label: "Fermer = réduire dans la zone de notification", type: "toggle" },
   { key: "FAST_DIGITS", page: "application", group: "Lecture des prix", label: "Lecture rapide des chiffres", help: "Modèles appris, Tesseract en secours.", type: "toggle", keywords: "ocr tesseract" },
+  { key: "CHECK_UPDATES", page: "application", group: "Mises à jour", label: "Vérifier les mises à jour au démarrage", help: "Une nouvelle version est annoncée ; rien ne s'installe sans votre accord.", type: "toggle", keywords: "version maj update nouvelle" },
   // Calibration
   { key: "AUTO_RECALIBRATE", page: "calibration", group: "Calibration automatique", label: "Recaler si la fenêtre du jeu bouge", type: "toggle" },
   { key: "AUTO_PROFILE", page: "calibration", group: "Profils", label: "Choisir le profil selon le personnage", help: "D'après le titre de la fenêtre du jeu.", type: "toggle" },
@@ -200,6 +202,7 @@ const S = {
   prev: { lowest: 3390, avg: 3600, proposed: null }, histFilter: "all", logFilter: "all", capture: null, calib: null,
   history: { header: [], rows: [] }, stats: null, session: [], log: [], lastRun: null, glass: "none",
   tone: "dark", profileMenu: false, profileForm: null, confirmDelete: false, loop: null,
+  upd: null, updState: null, updMsg: "", updProgress: null,
 };
 const app = $("#app"), main = $("#main"), content = $("#content");
 
@@ -338,9 +341,40 @@ function renderTop() {
   $("#readBtn").innerHTML = S.read === "loading" ? `<span class="spin" aria-hidden="true"></span>Lecture…` : `${ic("scan")}Lire l'écran`;
   $("#readBtn").setAttribute("aria-busy", S.read === "loading");
   main.classList.toggle("is-paused", !!snapshot.paused);
-  $("#tbHint").innerHTML = snapshot.paused ? `<span class="pill warn" style="height:22px">${ic("pause")}Raccourcis en pause</span>` : S.busy ? `<span class="pill" style="height:22px"><span class="spin" aria-hidden="true"></span>${esc(ACTION_NAMES[S.busyAction] || "En cours")}…</span>` : "";
+  $("#tbHint").innerHTML = snapshot.paused ? `<span class="pill warn" style="height:22px">${ic("pause")}Raccourcis en pause</span>` : S.busy ? `<span class="pill" style="height:22px"><span class="spin" aria-hidden="true"></span>${esc(ACTION_NAMES[S.busyAction] || "En cours")}…</span>` : S.upd && S.updState !== "downloading" ? `<button class="pill ok uppill" data-act="update-open" title="Voir la mise à jour (page Application)">${ic("download")}${esc(S.upd.tag)} disponible</button>` : "";
 }
 function renderChrome() { renderNav(); renderToggles(); renderTop(); }
+
+/* ------------------------------------------------------------------ mise à jour de l'outil */
+function updateCard() {
+  const u = S.upd, st = S.updState, installed = snapshot.install_kind === "installer";
+  const mo = (b) => (b / 1048576).toFixed(1).replace(".", ",") + " Mo";
+  let body, actions = "";
+  if (st === "downloading") {
+    const p = S.updProgress, pc = p && p.total ? Math.round((p.done * 100) / p.total) : 0;
+    body = `<p class="up-l">${pc >= 100 ? "Installation de" : "Téléchargement de"} <b>${esc(u.tag)}</b>… <span class="mono">${pc} %</span></p><div class="upbar" role="progressbar" aria-valuenow="${pc}" aria-valuemin="0" aria-valuemax="100" aria-label="Téléchargement de la mise à jour"><i style="width:${pc}%"></i></div>`;
+  } else if (u) {
+    body = `<p class="up-l"><b>${esc(u.tag)}</b> est disponible (vous avez la v${esc(snapshot.version)})${u.size ? ` · ${mo(u.size)}` : ""}.</p>${u.notes ? `<pre class="upnotes">${esc(u.notes)}</pre>` : ""}`;
+    actions = u.installable
+      ? `<button class="btn primary" data-act="update-install">${ic("download")}Mettre à jour</button>`
+      : `<span class="note" style="margin:0">${ic("info")}<span>Cette version ne s'installe pas en un clic : téléchargez-la depuis sa page.</span></span>`;
+    actions += `<button class="btn ghost" data-act="update-page" data-val="${esc(u.page_url)}">${ic("file")}Notes de version</button>`;
+  } else {
+    body = `<p class="up-l">${st === "checking" ? "Vérification…" : esc(S.updMsg || `Version actuelle : v${snapshot.version}.`)}</p>`;
+    actions = `<button class="btn" data-act="update-check" ${st === "checking" ? 'disabled aria-busy="true"' : ""}>${st === "checking" ? '<span class="spin" aria-hidden="true"></span>' : ic("refresh")}Vérifier maintenant</button>`;
+  }
+  const err = st === "error" && S.updMsg ? `<div class="banner err" role="alert">${ic("alert")}<span>${esc(S.updMsg)}</span></div>` : "";
+  return `<section class="card tile upcard" aria-labelledby="h-upd">
+    <div class="tile-h"><h2 id="h-upd">${ic("download")}Mise à jour de l'outil</h2><span class="chip mono">v${esc(snapshot.version)} · ${installed ? "installée" : "portable"}</span></div>
+    ${err}${body}${actions ? `<div class="upact">${actions}</div>` : ""}
+    <p class="note">${ic("shield")}<span>Le fichier est vérifié (taille et empreinte SHA-256) avant l'installation. Vos réglages, votre calibration et votre historique sont conservés. ${installed ? "L'installeur ferme l'outil, installe la nouvelle version puis la relance." : "Les fichiers de l'outil sont remplacés, puis il redémarre."}</span></p>
+  </section>`;
+}
+function onUpdate(m) {
+  if (m.state === "available") { S.upd = m.release; S.updState = null; S.updMsg = ""; toast(`${m.release.tag} est disponible`, "ok"); }
+  else { S.upd = null; S.updState = m.state === "error" ? "error" : "none"; S.updMsg = m.message || ""; }
+  renderTop(); if (S.page === "application") renderPage(true);
+}
 
 /* ------------------------------------------------------------------ HUD (aperçu) */
 function hudHTML(o) {
@@ -554,7 +588,7 @@ const PAGE = {
         <p class="note" style="margin:0">${ic("info")}<span>${S.scene ? `Luminosité mesurée : <b class="mono">${Math.round(S.scene.lum * 100)} %</b> · fenêtre en ton ${S.tone === "light" ? "clair" : "sombre"}.` : "Rien à mesurer (fenêtre en plein écran ou cachée)."}${S.glass === "none" ? " Windows refuse l'effet verre : fond opaque." : ""}</span></p>
       </section>` : ""}</aside></div>`;
   },
-  application() { return head("application") + `<div class="groups narrow">${groupsHTML("application")}</div>`; },
+  application() { return head("application") + updateCard() + `<div class="groups narrow">${groupsHTML("application")}</div>`; },
   calibration() {
     const done = calibratedCount(), bad = ZONES.length - done, running = S.calib === "running", res = S.calibResult;
     const Z = { anchor: [16, 16, 70, 14], name: [156, 38, 170, 16], avg: [156, 60, 104, 14], count: [268, 60, 84, 14], table: [156, 80, 246, 72], qty: [156, 160, 64, 22], price_field: [226, 160, 104, 22], sell_button: [336, 160, 66, 22], mine: [18, 38, 128, 150], rows: [24, 60, 116, 104], modify_button: [18, 196, 128, 22] };
@@ -996,6 +1030,10 @@ document.addEventListener("click", (e) => {
     case "clearlog": S.log = []; renderPage(true); break;
     case "reset-prix": save(PRIX_DEFAULTS); toast("Valeurs par défaut rétablies", "ok"); break;
     case "reset-hk": invoke("reset_hotkeys").then((c) => { cfg = c; afterConfig(); toast("Raccourcis par défaut rétablis", "ok"); }).catch((err) => toast(String(err), "error")); break;
+    case "update-open": go("application"); break;
+    case "update-check": S.updState = "checking"; S.updMsg = ""; renderPage(true); invoke("update_check"); break;
+    case "update-install": S.updState = "downloading"; S.updProgress = null; renderTop(); renderPage(true); invoke("update_install").catch((err) => { S.updState = "error"; S.updMsg = String(err); renderTop(); renderPage(true); }); break;
+    case "update-page": invoke("open_release_page", { url: d.val }).catch((err) => toast(String(err), "error")); break;
   }
 });
 document.addEventListener("input", (e) => {
@@ -1095,6 +1133,7 @@ const NAV_EVENTS = { shortcuts: "raccourcis", calibration: "calibration" };
   cfg = snapshot.config || {};
   $("#ver").textContent = snapshot.version || "";
   S.busy = !!snapshot.busy;
+  S.upd = snapshot.update || null;
   try { S.glass = await invoke("set_glass"); } catch (e) { S.glass = "none"; }
   applyLook();
   renderChrome(); renderProfile(); renderPage();
@@ -1111,6 +1150,9 @@ const NAV_EVENTS = { shortcuts: "raccourcis", calibration: "calibration" };
   listen("calibration", onCalibration);
   listen("status", onStatus);
   listen("nav", (p) => go(NAV_EVENTS[p] || p));
+  listen("update", onUpdate);
+  listen("update_progress", (p) => { S.updProgress = p; if (S.page === "application") renderPage(true); });
+  listen("update_failed", (msg) => { S.updState = "error"; S.updMsg = msg; renderTop(); if (S.page === "application") renderPage(true); toast("Mise à jour impossible", "error"); });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") scheduleBackdrop(); });
   // Mode de démonstration (captures d'écran) : #search, #lire, #profil ou une page.
   const h = (location.hash || "").slice(1);

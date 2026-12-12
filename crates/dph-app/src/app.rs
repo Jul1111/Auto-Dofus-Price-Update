@@ -41,6 +41,8 @@ pub struct App {
     pub busy: Arc<AtomicBool>,
     /// Changement de raccourci en cours : les raccourcis globaux sont suspendus (20 s au plus).
     pub capturing: Arc<CaptureState>,
+    /// Version plus récente trouvée sur GitHub (voir `update`).
+    pub update: Mutex<Option<dph_core::update::Release>>,
 }
 
 #[derive(Clone, Serialize)]
@@ -94,6 +96,7 @@ impl App {
             jobs: Mutex::new(tx),
             busy: Arc::new(AtomicBool::new(false)),
             capturing: Arc::new(CaptureState::default()),
+            update: Mutex::new(None),
         };
         spawn_worker(handle.clone(), engine.clone(), app.busy.clone(), rx);
         spawn_watcher(handle, engine);
@@ -150,6 +153,8 @@ impl App {
             "calibrated": calibrated(&cfg),
             "data_dir": paths::data_dir(),
             "config_path": self.cfg_path,
+            "update": self.update.lock_safe().as_ref().map(crate::update::view),
+            "install_kind": crate::update::install_kind(),
         })
     }
 }

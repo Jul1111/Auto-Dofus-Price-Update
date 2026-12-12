@@ -5,6 +5,7 @@
 mod app;
 mod commands;
 mod tray;
+mod update;
 
 use std::sync::Arc;
 
@@ -17,6 +18,7 @@ fn main() {
             let state = Arc::new(app::App::start(handle.clone()));
             tauri_app.manage(state.clone());
             tray::build(&handle)?;
+            update::on_startup(&handle, state.engine.config().check_updates);
             app::apply_window_prefs(&handle, &state.engine.config());
             if let Some(main) = tauri_app.get_webview_window("main") {
                 app::apply_glass(&main, &state.engine.config());
@@ -62,6 +64,9 @@ fn main() {
             commands::backdrop_sample,
             commands::stats,
             commands::quit,
+            commands::update_check,
+            commands::update_install,
+            commands::open_release_page,
         ])
         .run(tauri::generate_context!())
         .expect("impossible de lancer l'interface");
