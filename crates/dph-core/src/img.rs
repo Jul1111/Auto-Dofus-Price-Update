@@ -65,7 +65,7 @@ impl Bgr {
 
     pub fn from_rgb(w: usize, h: usize, rgb: &[u8]) -> Self {
         let mut data = Vec::with_capacity(w * h * 3);
-        for p in rgb.chunks_exact(3) {
+        for p in rgb.as_chunks::<3>().0 {
             data.extend_from_slice(&[p[2], p[1], p[0]]);
         }
         Self { w, h, data }
@@ -74,7 +74,7 @@ impl Bgr {
     /// Depuis BGRA (format des captures Windows).
     pub fn from_bgra(w: usize, h: usize, bgra: &[u8]) -> Self {
         let mut data = Vec::with_capacity(w * h * 3);
-        for p in bgra.chunks_exact(4) {
+        for p in bgra.as_chunks::<4>().0 {
             data.extend_from_slice(&p[..3]);
         }
         Self { w, h, data }
@@ -82,7 +82,7 @@ impl Bgr {
 
     pub fn save_png(&self, path: &Path) -> Result<(), image::ImageError> {
         let mut rgb = Vec::with_capacity(self.data.len());
-        for p in self.data.chunks_exact(3) {
+        for p in self.data.as_chunks::<3>().0 {
             rgb.extend_from_slice(&[p[2], p[1], p[0]]);
         }
         image::save_buffer(path, &rgb, self.w as u32, self.h as u32, image::ColorType::Rgb8)
@@ -105,7 +105,9 @@ impl Bgr {
     pub fn to_gray(&self) -> Gray {
         let data = self
             .data
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|p| ((p[0] as u32 * 1868 + p[1] as u32 * 9617 + p[2] as u32 * 4899 + 8192) >> 14) as u8)
             .collect();
         Gray { w: self.w, h: self.h, data }
@@ -115,7 +117,7 @@ impl Bgr {
     pub fn sat_val(&self) -> (Vec<u8>, Vec<u8>) {
         let mut s = Vec::with_capacity(self.w * self.h);
         let mut v = Vec::with_capacity(self.w * self.h);
-        for p in self.data.chunks_exact(3) {
+        for p in self.data.as_chunks::<3>().0 {
             let mx = p[0].max(p[1]).max(p[2]) as i32;
             let mn = p[0].min(p[1]).min(p[2]) as i32;
             let diff = mx - mn;
@@ -129,7 +131,7 @@ impl Bgr {
 
     /// Valeur max des 3 canaux de chaque pixel (`img.max(axis=2)`).
     pub fn max_channel(&self) -> Vec<u8> {
-        self.data.chunks_exact(3).map(|p| p[0].max(p[1]).max(p[2])).collect()
+        self.data.as_chunks::<3>().0.iter().map(|p| p[0].max(p[1]).max(p[2])).collect()
     }
 }
 
@@ -682,7 +684,7 @@ impl Spectrum {
             }
             // composantes réelles imposées par la symétrie (sinon realfft refuse)
             spec[0].im = 0.0;
-            if self.w % 2 == 0 {
+            if self.w.is_multiple_of(2) {
                 spec[self.cols - 1].im = 0.0;
             }
             self.c2r.process(&mut spec, &mut row).unwrap();
@@ -796,7 +798,7 @@ impl<'a> TemplateMatcher<'a> {
 pub fn max_loc(w: usize, scores: &[f32]) -> Option<(f32, usize, usize)> {
     let mut best: Option<(f32, usize)> = None;
     for (i, &s) in scores.iter().enumerate() {
-        if best.map_or(true, |(b, _)| s > b) {
+        if best.is_none_or(|(b, _)| s > b) {
             best = Some((s, i));
         }
     }

@@ -78,7 +78,7 @@ fn median(mut v: Vec<f64>) -> f64 {
 pub fn check_coherence(lot: i64, prices: &Prices, max_ratio: f64) -> Option<String> {
     let p = prices.get(&lot).copied().flatten().filter(|&p| p != 0)?;
     let others: Vec<f64> =
-        prices.iter().filter(|(&l, q)| l != lot && q.map_or(false, |q| q != 0)).map(|(&l, q)| q.unwrap() as f64 / l as f64).collect();
+        prices.iter().filter(|(&l, q)| l != lot && q.is_some_and(|q| q != 0)).map(|(&l, q)| q.unwrap() as f64 / l as f64).collect();
     if others.is_empty() {
         return None;
     }
@@ -103,7 +103,7 @@ pub fn fmt0(x: f64) -> String {
 pub fn derive_price(lot: i64, prices: &Prices) -> Option<i64> {
     let m = prices
         .iter()
-        .filter(|(&l, p)| l != lot && p.map_or(false, |p| p != 0))
+        .filter(|(&l, p)| l != lot && p.is_some_and(|p| p != 0))
         .map(|(&l, p)| p.unwrap() as f64 / l as f64)
         .fold(f64::INFINITY, f64::min);
     if !m.is_finite() {

@@ -55,7 +55,7 @@ pub fn spaced(n: i64) -> String {
     let s = n.abs().to_string();
     let mut out = String::new();
     for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i) % 3 == 0 {
+        if i > 0 && (s.len() - i).is_multiple_of(3) {
             out.push(' ');
         }
         out.push(c);
@@ -321,6 +321,7 @@ impl PriceEngine {
         self.busy.try_lock_safe()
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn log(&self, action: &str, lot: Option<i64>, sel: Option<i64>, r: Option<&Reading>, new_p: Option<i64>, status: &str, cfg: &Config) {
         log_history(&self.history_path, action, lot, sel, r, new_p, status, cfg);
     }
@@ -480,10 +481,8 @@ impl PriceEngine {
     fn reanchor(&self) -> Option<(i32, i32)> {
         let cfg = self.config();
         if let (Some(saved), Some(cur)) = (cfg.calib_window.as_ref().filter(|s| s.len() == 4), self.game.game_window_rect(&cfg)) {
-            if (saved[2] - cur.2).abs() > 4 || (saved[3] - cur.3).abs() > 4 {
-                if self.auto_recalibrate() {
-                    return None;
-                }
+            if ((saved[2] - cur.2).abs() > 4 || (saved[3] - cur.3).abs() > 4) && self.auto_recalibrate() {
+                return None;
             }
         }
         let a = region(&cfg.anchor_region)?;
@@ -1041,7 +1040,9 @@ impl PriceEngine {
         let mut ok_rows: Vec<Bgr> = Vec::new();
         let mut bad: Vec<String> = Vec::new();
         let mut fails = 0;
-        let mut last_mod: Option<(i64, Option<i64>, Option<i64>, Option<i64>)> = None;
+        /// (ligne, lot, ancien prix, nouveau prix) de la dernière modification.
+        type RowMod = (i64, Option<i64>, Option<i64>, Option<i64>);
+        let mut last_mod: Option<RowMod> = None;
         let mine_box = mine_regions(&cfg).first().copied();
         let stats0 = (ocr.stats(OcrEngine::Digits), ocr.stats(OcrEngine::Tesseract));
         let mut changes: Vec<RowChange> = Vec::new();
@@ -1234,7 +1235,7 @@ impl PriceEngine {
                             return Ok(());
                         }
                         swept = true;
-                        let r = page_last_y.map_or(i32::MIN / 2, |y| y);
+                        let r = page_last_y.unwrap_or(i32::MIN / 2);
                         let below: Vec<i64> =
                             self.page_rows(&cfg, shift, base).into_iter().filter(|(y, _)| *y > r + step / 2).map(|(_, g)| g).collect();
                         if below.is_empty() {

@@ -530,7 +530,7 @@ pub fn find_scrollbar(g: &Gray, min_len: usize, expect_x: Option<usize>, min_tra
             match (b, start) {
                 (true, None) => start = Some(y),
                 (false, Some(s)) => {
-                    if best.map_or(true, |(a, e)| (y - 1 - s) > (e - a)) {
+                    if best.is_none_or(|(a, e)| (y - 1 - s) > (e - a)) {
                         best = Some((s, y - 1));
                     }
                     start = None;

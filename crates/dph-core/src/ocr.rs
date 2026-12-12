@@ -408,7 +408,7 @@ pub fn find_field(src: &Bgr) -> Option<Bgr> {
 /// Champ « Prix du lot » binarisé (texte souvent SÉLECTIONNÉ : fond bleu).
 pub fn preprocess_field(src: &Bgr, scale: usize) -> Option<Gray> {
     let f = find_field(src)?;
-    let hl: Vec<bool> = f.data.chunks_exact(3).map(|p| p[0] > 110 && p[0] as i32 > p[2] as i32 + 40).collect();
+    let hl: Vec<bool> = f.data.as_chunks::<3>().0.iter().map(|p| p[0] > 110 && p[0] as i32 > p[2] as i32 + 40).collect();
     if hl.iter().filter(|&&b| b).count() < 20 {
         return Some(drop_caret(&preprocess(&f, (scale / 2).max(2))));
     }
@@ -442,7 +442,7 @@ fn pad_with_highlight(sub: &Bgr, hl: &[bool], fw: usize, b: &img::Blob) -> Bgr {
     let med: Vec<u8> = col.iter().map(|v| median_u8(v.iter()).unwrap_or(0)).collect();
     let pad = (sub.h / 4).max(2);
     let mut out = Bgr::new(sub.w + 2 * pad, sub.h + 2 * pad);
-    for p in out.data.chunks_exact_mut(3) {
+    for p in out.data.as_chunks_mut::<3>().0 {
         p.copy_from_slice(&med);
     }
     for y in 0..sub.h {
@@ -510,8 +510,8 @@ pub fn field_gray_image(src: &Bgr, scale: usize) -> Option<Gray> {
     let (_, th) = inv.otsu();
     let dropped = drop_caret(&th);
     let caret: Vec<bool> = (0..th.w).map(|x| (0..th.h).any(|y| dropped.at(x, y) != th.at(x, y))).collect();
-    for x in 0..inv.w {
-        if caret[x] {
+    for (x, &c) in caret.iter().enumerate() {
+        if c {
             for y in 0..inv.h {
                 inv.set(x, y, 255);
             }
@@ -538,7 +538,7 @@ pub fn surer(a: Option<&Reading>, b: Option<&Reading>) -> Reading {
     let mut best: Option<&Reading> = None;
     for r in [a, b].into_iter().flatten() {
         let key = |r: &Reading| (r.value.is_some(), r.confidence);
-        if best.map_or(true, |x| key(r).partial_cmp(&key(x)) == Some(std::cmp::Ordering::Greater)) {
+        if best.is_none_or(|x| key(r).partial_cmp(&key(x)) == Some(std::cmp::Ordering::Greater)) {
             best = Some(r);
         }
     }
@@ -604,7 +604,7 @@ impl Ocr {
         let fast = if cfg.fast_digits && !force_tesseract { self.digits.lock_safe().read_data(comp, Some(bounds)) } else { None };
         if let Some(f) = &fast {
             let n = self.fast_count.fetch_add(1, Ordering::Relaxed) + 1;
-            if n % CROSS_CHECK_EVERY != 0 {
+            if !n.is_multiple_of(CROSS_CHECK_EVERY) {
                 return Ok((f.clone(), OcrEngine::Digits));
             }
         }
@@ -735,7 +735,7 @@ impl Ocr {
         std::thread::sleep(secs(0.04));
         while !regions.is_empty() && Instant::now() < end {
             for (r, b) in regions.iter().zip(befores) {
-                if self.grab(*r).map_or(false, |img| &img != b) {
+                if self.grab(*r).is_ok_and(|img| &img != b) {
                     std::thread::sleep(secs(settle));
                     return true;
                 }
@@ -757,7 +757,7 @@ impl Ocr {
         };
         let end = Instant::now() + secs((timeout - min_wait).max(0.0));
         while Instant::now() < end {
-            if self.grab(r).map_or(false, |img| &img != b) {
+            if self.grab(r).is_ok_and(|img| &img != b) {
                 std::thread::sleep(secs(0.03));
                 return;
             }

@@ -234,8 +234,11 @@ fn median(mut v: Vec<f64>) -> f64 {
     }
 }
 
+/// Cadre ajusté : (x, y) du coin du modèle, échelle, et position + échelle de chaque texte fixe.
+pub type Frame = (f64, f64, f64, IndexMap<String, (f64, f64, f64)>);
+
 /// Position du titre et échelle ajustées sur tous les textes fixes (moindres carrés).
-pub fn fit_frame(screen: &Gray, model: &Model, hx: f64, hy: f64, s0: f64) -> (f64, f64, f64, IndexMap<String, (f64, f64, f64)>) {
+pub fn fit_frame(screen: &Gray, model: &Model, hx: f64, hy: f64, s0: f64) -> Frame {
     let [hu, hv] = model.header.at;
     let (mut ax, mut ay, mut s) = (hx - hu * s0, hy - hv * s0, s0);
     let mut slack = 0.05;

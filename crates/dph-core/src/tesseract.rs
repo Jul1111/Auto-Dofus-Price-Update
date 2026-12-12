@@ -48,6 +48,9 @@ pub fn count_args() -> Vec<String> {
 
 pub const MIN_TESSERACT: (u32, u32) = (5, 0);
 
+/// (chemin, version, origine « installé » / « inclus ») d'un Tesseract trouvé.
+type Candidate = (PathBuf, Option<(u32, u32)>, &'static str);
+
 /// Délai maximal d'une lecture (quelques dixièmes de seconde d'habitude) : au-delà, Tesseract
 /// est arrêté, sinon une lecture bloquée bloquerait l'outil (« occupé » pour toujours).
 pub const TESSERACT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -136,19 +139,19 @@ impl Tesseract {
     /// Retourne aussi un avertissement éventuel.
     pub fn setup(config_cmd: &str, bundled: Option<&Path>) -> std::result::Result<(Tesseract, Option<String>), String> {
         let mut installed: Vec<PathBuf> = Vec::new();
-        for c in [Some(PathBuf::from(config_cmd)).filter(|_| !config_cmd.is_empty()), which("tesseract")].into_iter().flatten() {
+        for c in [(!config_cmd.is_empty()).then(|| PathBuf::from(config_cmd)), which("tesseract")].into_iter().flatten() {
             if c.exists() && !installed.contains(&c) {
                 installed.push(c);
             }
         }
-        let candidates: Vec<(PathBuf, Option<(u32, u32)>, &str)> = installed
+        let candidates: Vec<Candidate> = installed
             .into_iter()
             .map(|c| {
                 let v = tesseract_version(&c);
                 (c, v, "installé")
             })
             .collect();
-        let mut good: Vec<_> = candidates.iter().filter(|c| c.1.map_or(false, |v| v >= MIN_TESSERACT)).cloned().collect();
+        let mut good: Vec<_> = candidates.iter().filter(|c| c.1.is_some_and(|v| v >= MIN_TESSERACT)).cloned().collect();
         if good.is_empty() {
             if let Some(b) = bundled.filter(|b| b.exists()) {
                 good.push((b.to_path_buf(), tesseract_version(b), "inclus"));

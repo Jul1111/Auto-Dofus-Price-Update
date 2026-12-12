@@ -324,7 +324,7 @@ fn truthy(v: &Value) -> bool {
     match v {
         Value::Null => false,
         Value::Bool(b) => *b,
-        Value::Number(n) => n.as_f64().map_or(false, |f| f != 0.0),
+        Value::Number(n) => n.as_f64().is_some_and(|f| f != 0.0),
         Value::String(s) => !s.is_empty(),
         Value::Array(a) => !a.is_empty(),
         Value::Object(o) => !o.is_empty(),
@@ -628,12 +628,10 @@ impl Config {
 
     /// Décale toutes les zones et tous les points (l'HDV a bougé).
     pub fn shift_zones(&mut self, dx: i32, dy: i32) {
-        for r in self.regions_mut() {
-            if let Some(v) = r {
-                if v.len() >= 2 {
-                    v[0] += dx;
-                    v[1] += dy;
-                }
+        for v in self.regions_mut().into_iter().flatten() {
+            if v.len() >= 2 {
+                v[0] += dx;
+                v[1] += dy;
             }
         }
     }

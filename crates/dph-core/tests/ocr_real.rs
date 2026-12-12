@@ -273,6 +273,7 @@ fn fast_digits_learn_then_read() {
 }
 
 #[test]
+#[allow(clippy::needless_range_loop)] // held_out sert aussi à comparer les indices
 fn fast_digits_never_wrong_on_unseen_panel() {
     let Some(t) = tesseract() else { return };
     for held_out in 0..PANELS.len() {

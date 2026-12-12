@@ -79,7 +79,9 @@ fn finds_all_scales_and_zones_read_correctly() {
     let tess = Tesseract::setup(&Config::default().tesseract_cmd, None).ok().map(|t| t.0);
     let m = model();
     let sale: &[(i64, i64)] = &[(1, 1989), (10, 39999), (100, 159996), (1000, 1599960)];
-    let cases: [(&str, f64, &[(i64, i64)], (i64, i64), i64, i64); 6] = [
+    // (capture, échelle, ventes, position du titre, prix lu, prix moyen)
+    type Case = (&'static str, f64, &'static [(i64, i64)], (i64, i64), i64, i64);
+    let cases: [Case; 6] = [
         ("hdv_echelles/2560x1440_90.png", 1.0, sale, (113, 210), 1989, 2092),
         ("hdv_echelles/2560x1440_80.png", 0.876, sale, (106, 210), 1989, 2092),
         ("hdv_echelles/2560x1440_100.png", 1.124, sale, (106, 210), 1989, 2092),

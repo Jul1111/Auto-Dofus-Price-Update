@@ -222,9 +222,9 @@ impl DigitReader {
     pub fn save(&mut self) {
         let Some(path) = self.path.clone() else { return };
         let mut arrays: Vec<(String, &Vec<Vec480>)> = Vec::new();
-        for d in 0..10 {
-            if !self.samples[d].is_empty() {
-                arrays.push((format!("d{d}"), &self.samples[d]));
+        for (d, s) in self.samples.iter().enumerate() {
+            if !s.is_empty() {
+                arrays.push((format!("d{d}"), s));
             }
         }
         if !self.noise.is_empty() {
@@ -278,13 +278,13 @@ impl DigitReader {
             let v = normalize(&g);
             let t = t.to_digit(10).unwrap() as usize;
             let own = self.samples[t].iter().map(|s| dot(&v, s)).fold(-1.0, f64::max);
-            for d in 0..10 {
+            for (d, samples) in self.samples.iter_mut().enumerate() {
                 if d == t {
                     continue;
                 }
-                let before = self.samples[d].len();
-                self.samples[d].retain(|s| dot(&v, s) < own.max(MIN_SCORE));
-                removed += before - self.samples[d].len();
+                let before = samples.len();
+                samples.retain(|s| dot(&v, s) < own.max(MIN_SCORE));
+                removed += before - samples.len();
             }
             self.add(t as u8, &g, true);
         }
@@ -481,7 +481,7 @@ impl DigitReader {
             }
             let min_sc = |r: &Vec<(u8, f64)>| r.iter().map(|x| x.1).fold(f64::INFINITY, f64::min);
             if let Some(r) = res.filter(|r| !r.is_empty()) {
-                if best.as_ref().map_or(true, |b| min_sc(&r) > min_sc(b)) {
+                if best.as_ref().is_none_or(|b| min_sc(&r) > min_sc(b)) {
                     best = Some(r);
                 }
             }
