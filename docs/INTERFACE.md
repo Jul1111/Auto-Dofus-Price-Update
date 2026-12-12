@@ -38,7 +38,7 @@ La **recherche** (`Ctrl+F`) trouve n'importe quel réglage ou page, même sans a
 
 <p align="center"><img width="860" alt="Recherche des réglages qui contiennent « plancher »" src="img/search.png" /></p>
 
-Le **menu des profils**, en bas de la barre latérale, permet de changer de profil, d'en créer un, de le renommer ou de le supprimer. Chaque profil garde ses propres zones de calibration.
+Le **menu des profils**, en bas de la barre latérale, permet de changer de profil, d'en créer un, de le renommer ou de le supprimer. Chaque profil garde ses propres zones de calibration. Le personnage détecté s'y affiche : avec le profil automatique, son profil est activé tout seul.
 
 <p align="center"><img width="860" alt="Menu des profils : Principal, Mule Cra, Portable, nouveau, renommer, supprimer" src="img/profils.png" /></p>
 

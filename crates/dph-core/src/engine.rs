@@ -14,7 +14,7 @@ use serde::Serialize;
 use crate::anchor::{anchor_score, find_anchor, load_anchor, save_anchor, ANCHOR_OK};
 use crate::autocal::{self, AutoCal, Model};
 use crate::config::{anchor_path, point, region, Config};
-use crate::game::{measure_shift, Game, SCROLL_RETRY_WAIT, SCROLL_ZEROS};
+use crate::game::{character_from_title, is_game_window, measure_shift, profile_for_character, Game, SCROLL_RETRY_WAIT, SCROLL_ZEROS};
 use crate::history::log_history;
 use crate::img::{rect_from_points, Bgr, Point, Region};
 use crate::my_prices::{item_key, now, MyPrices};
@@ -256,6 +256,8 @@ pub struct PriceEngine {
     row_ctx: Mutex<RowCtx>,
     model_dir: PathBuf,
     model: Mutex<Option<Arc<Model>>>,
+    /// Dernier personnage vu au premier plan (profil automatique).
+    character: Mutex<Option<String>>,
 }
 
 fn opt(v: Option<i64>) -> String {
@@ -285,6 +287,7 @@ impl PriceEngine {
             row_ctx: Mutex::new(RowCtx::default()),
             model_dir: autocal::model_dir(),
             model: Mutex::new(None),
+            character: Mutex::new(None),
         }
     }
 
@@ -518,6 +521,51 @@ impl PriceEngine {
         });
         *self.last_anchor_msg.lock_safe() = format!("HDV déplacé de ({dx:+}, {dy:+}) px : zones recalées.");
         Some((dx, dy))
+    }
+
+    // ---------------------------------------------------------------- profil automatique
+
+    /// Dernier personnage vu au premier plan (titre de la fenêtre du jeu).
+    pub fn character(&self) -> Option<String> {
+        self.character.lock_safe().clone()
+    }
+
+    /// Le jeu au premier plan montre un personnage qui a un autre profil (associé, ou qui porte
+    /// son nom) : ce profil est activé. Jamais pendant une action. Le personnage est mémorisé
+    /// même si le profil automatique est désactivé. Retourne le message à afficher.
+    pub fn auto_profile(&self) -> Option<String> {
+        let (title, exe) = self.game.input.foreground()?;
+        let cfg = self.config();
+        if !is_game_window(&title, &exe, &cfg) {
+            return None;
+        }
+        let ch = character_from_title(&title)?;
+        *self.character.lock_safe() = Some(ch.clone());
+        if !cfg.auto_profile {
+            return None;
+        }
+        let target = profile_for_character(Some(&ch), &cfg.character_profiles, &cfg.profile_names())?;
+        if target == cfg.profile {
+            return None;
+        }
+        let _g = self.try_busy()?;
+        let mut res = Ok(());
+        self.update_config(|c| {
+            res = c.switch_profile(&target);
+            if res.is_ok() {
+                c.character_profiles.insert(ch.clone(), target.clone());
+            }
+        });
+        res.ok()?;
+        Some(format!("[Profil] « {target} » activé pour {ch}."))
+    }
+
+    /// Profil choisi ou créé à la main avec le profil automatique : il devient celui du
+    /// personnage en cours (sinon le profil automatique remettrait aussitôt l'autre).
+    pub fn link_character(&self, c: &mut Config) -> Option<String> {
+        let ch = self.character().filter(|_| c.auto_profile)?;
+        c.character_profiles.insert(ch.clone(), c.profile.clone());
+        Some(ch)
     }
 
     // ---------------------------------------------------------------- F1

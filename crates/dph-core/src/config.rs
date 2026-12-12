@@ -128,7 +128,6 @@ pub struct Config {
     pub relist_delay: f64,
     pub relist_confirm_enter: bool,
     pub relist_force_suspect: bool,
-    pub relist_summary: bool,
     pub auto_recalibrate: bool,
 
     // Saisie
@@ -232,7 +231,6 @@ impl Default for Config {
             relist_delay: 0.5,
             relist_confirm_enter: true,
             relist_force_suspect: false,
-            relist_summary: true,
             auto_recalibrate: true,
             auto_paste: false,
             click_field: false,

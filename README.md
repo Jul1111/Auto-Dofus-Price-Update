@@ -58,7 +58,7 @@
 - **Vos ventes reconnues** : l'outil ne passe jamais sous votre propre prix, même d'une session à l'autre.
 - **Calibration en un clic** : l'HDV est détecté à n'importe quelle résolution et échelle d'interface.
 - **Rapide et léger** : lecture des chiffres en quelques millisecondes grâce à un modèle appris sur votre écran, dans un exécutable natif.
-- **Discret** : un HUD par-dessus le jeu montre le résultat de chaque action (les clics le traversent), et un profil par personnage garde ses propres zones.
+- **Discret** : un HUD par-dessus le jeu montre le résultat de chaque action (les clics le traversent), et les profils suivent le personnage en multi-compte.
 - **À vos couleurs** : rendu OLED (noir pur) ou Translucide (Mica / Acrylic de Windows), et cinq couleurs d'accent.
 
 ## Installation

@@ -128,6 +128,9 @@ h1,h2,h3,p{margin:0}
 .pmenu{position:absolute;left:0;right:0;bottom:calc(100% + 8px);padding:6px;border-radius:12px;background:var(--surface-2);box-shadow:var(--shadow-pop);z-index:40}
 .pmenu[hidden]{display:none}
 .pm-title{padding:6px 8px 6px;font-size:11.5px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--text-3)}
+.pm-char{display:flex;align-items:center;gap:7px;margin:0 4px 6px;padding:7px 8px;border-radius:var(--r-sm);background:var(--surface-2);font-size:12px;color:var(--text-2)}
+.pm-char .ic{width:14px;height:14px;color:var(--text-3);flex:none}
+.pm-char b{color:var(--text-1);font-weight:600}
 .pm-item{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:6px 8px;border:0;border-radius:8px;background:none;text-align:left;transition:background var(--dur)}
 .pm-item:hover,.pm-item:focus-visible{background:var(--surface-3)}
 .pm-dot{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font-size:11.5px;font-weight:700;color:var(--accent-ink);background:var(--pc)}

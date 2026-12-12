@@ -148,7 +148,6 @@ const SETTINGS = [
   { key: "RELIST_MAX", page: "saisie", group: "Mettre à jour toute la liste (Ctrl+F3)", label: "Ventes au maximum par passage", type: "number", unit: "ventes", step: 1 },
   { key: "RELIST_DELAY", page: "saisie", group: "Mettre à jour toute la liste (Ctrl+F3)", label: "Pause entre deux ventes", type: "number", unit: "s", step: 0.1 },
   { key: "RELIST_CONFIRM_ENTER", page: "saisie", group: "Mettre à jour toute la liste (Ctrl+F3)", label: "Valider la confirmation avec Entrée", type: "toggle" },
-  { key: "RELIST_SUMMARY", page: "saisie", group: "Mettre à jour toute la liste (Ctrl+F3)", label: "Résumé à la fin du parcours", type: "toggle" },
   // Apparence et HUD
   { key: "UI_STYLE", page: "apparence", group: "Apparence", label: "Rendu de la fenêtre", help: "OLED : noir pur, le plus lisible et le plus léger. Translucide : verre fin et lumière d'ambiance prise sur ce qu'il y a derrière la fenêtre.", type: "seg", options: opts([["classic", "OLED"], ["glass", "Translucide"]]), keywords: "oled noir transparence verre translucide mica acrylic fond" },
   { key: "THEME", page: "apparence", group: "Apparence", label: "Couleurs de la fenêtre", help: "Automatique : en mode Translucide, la fenêtre passe en clair quand ce qu'il y a derrière est clair. En mode OLED, elle reste toujours sombre.", type: "seg", options: opts([["dark", "Toujours sombre"], ["auto", "Automatique"]]), keywords: "theme clair sombre adaptatif" },
@@ -200,7 +199,7 @@ let cfg = {}, snapshot = {};
 const S = {
   page: "accueil", status: null, busy: false, busyAction: null, read: null, readAt: 0, sel: 0, results: [],
   prev: { lowest: 3390, avg: 3600, proposed: null }, histFilter: "all", logFilter: "all", capture: null, calib: null,
-  history: { header: [], rows: [] }, stats: null, session: [], log: [], lastRun: null, glass: "none",
+  history: { header: [], rows: [] }, stats: null, session: [], log: [], glass: "none",
   tone: "dark", profileMenu: false, profileForm: null, confirmDelete: false, loop: null,
   upd: null, updState: null, updMsg: "", updProgress: null,
 };
@@ -307,6 +306,7 @@ function renderProfile() {
   $("#profile").innerHTML = `
     <div class="pmenu" id="pmenu" role="menu" aria-label="Profils" ${open ? "" : "hidden"}>
       <div class="pm-title">Profils</div>
+      ${S.status && S.status.character ? `<div class="pm-char">${ic("user")}<span>Personnage : <b>${esc(S.status.character)}</b>${cfg.AUTO_PROFILE ? " · profil choisi tout seul" : ""}</span></div>` : ""}
       ${profiles.map((q) => `<button class="pm-item" role="menuitemradio" aria-checked="${q === name}" data-profile="${esc(q)}" style="--pc:${profileColor(q)}">
         <span class="pm-dot">${esc(q.trim().charAt(0).toUpperCase())}</span><span class="pm-txt">${esc(q)}</span>${q === name ? ic("check", "check") : ""}</button>`).join("")}
       <div class="pm-sep" role="separator"></div>
@@ -630,9 +630,7 @@ const PAGE = {
     return head("raccourcis", `<button class="btn sm ghost" data-act="reset-hk">${ic("rotate")}Rétablir par défaut</button>`) + `<div class="hk-note" style="max-width:880px">${ic("info")}<span>Cliquez sur « Changer », puis appuyez sur la nouvelle combinaison. <kbd>Échap</kbd> annule. Pendant ce temps, les raccourcis globaux sont suspendus.</span></div><div class="groups narrow">${groupsHTML("raccourcis")}</div>`;
   },
   ventes() {
-    const relistOn = !!cfg.RELIST_AUTO, paused = !!snapshot.paused, run = S.lastRun;
-    const rows = run ? run.changes || [] : [];
-    const sm = run && run.summary;
+    const relistOn = !!cfg.RELIST_AUTO, paused = !!snapshot.paused;
     const relists = historyItems().filter((a) => a.kind === "relist" || a.kind === "pending").slice(0, 12);
     return head("ventes") + `<div class="two">
       <section class="card big-act">
@@ -648,11 +646,6 @@ const PAGE = {
         <div class="row"><button class="btn sm ${relistOn ? "" : "warn"}" data-goto="RELIST_AUTO">${ic("sliders")}${relistOn ? "Ouvrir le réglage" : "Activer dans « Saisie et vente »"}</button>${relistOn ? `<button class="btn sm primary" data-run="relist_all" ${S.busy ? "disabled" : ""}>${ic("play")}Lancer maintenant</button>` : ""}<span class="note" style="margin:0">Au plus ${fmt(cfg.RELIST_MAX)} ventes · pause ${fmt(cfg.RELIST_DELAY)} s</span></div>
       </section>
     </div>
-    ${run ? `<section class="card group">
-      <h2 class="group-h">${ic("rotate")}Dernier parcours <small style="margin-left:auto;text-transform:none;letter-spacing:0">${sm ? `${sm.seen} vue(s) · ${sm.changed} modifiée(s) · ${sm.same} déjà bien placée(s) · ${sm.bad} à revoir · ${Math.round(sm.seconds)} s` : esc(run.at)}</small></h2>
-      ${rows.length ? `<table class="tbl"><thead><tr><th>Ligne</th><th class="r">Lot</th><th class="r">Avant</th><th class="r">Après</th><th>Résultat</th></tr></thead>
-      <tbody>${rows.map((c) => `<tr><td class="mono">${c.row}</td><td class="r mono">${c.lot ? "×" + c.lot : "?"}</td><td class="r mono">${fmt(c.old)}</td><td class="r mono ${c.modified ? "gold" : ""}">${c.modified ? fmt(c.new) : "—"}</td><td>${c.modified ? `<span class="tag info">${ic("rotate")}Remise</span>` : `<span class="tag warn">${ic("alert")}${esc(c.note || "Non modifiée")}</span>`}</td></tr>`).join("")}</tbody></table>` : `<p class="empty" style="padding:0 16px 16px">${esc(run.message || "Aucune vente modifiée.")}</p>`}
-    </section>` : ""}
     <section class="card group">
       <h2 class="group-h">${ic("clock")}Dernières remises (historique)</h2>
       ${relists.length ? `<table class="tbl"><thead><tr><th>Heure</th><th>Objet</th><th class="r">Lot</th><th class="r">Moins cher</th><th class="r">Nouveau prix</th><th>Résultat</th></tr></thead>
@@ -1082,7 +1075,6 @@ document.addEventListener("keydown", (e) => {
 /* ------------------------------------------------------------------ événements du moteur */
 function onResult(p) {
   const r = p.result || {};
-  if (p.action === "relist_all") S.lastRun = { at: p.at, changes: r.changes || [], summary: r.summary, message: r.message };
   addLog({ at: p.at, level: r.level === "error" ? "error" : r.level === "warn" ? "warn" : "ok", text: `${ACTION_NAMES[p.action] || p.action} : ${r.message}` });
   if (r.level === "error" && document.hidden) toast(r.message, "error");
   // Le dernier prix et l'activité viennent de l'historique (il contient le nom de l'objet).
@@ -1120,7 +1112,9 @@ function onLoop(p) {
   if (p.finished) bar.classList.add("hidden");
 }
 function onStatus(s) {
+  const charChanged = (S.status && S.status.character) !== s.character;
   S.status = s;
+  if (charChanged) renderProfile();
   if (s.paused !== undefined && s.paused !== snapshot.paused) { snapshot.paused = s.paused; renderToggles(); }
   renderTop(); refreshDynamic();
 }

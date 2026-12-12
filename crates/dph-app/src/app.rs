@@ -247,6 +247,8 @@ fn spawn_worker(h: AppHandle, engine: Arc<PriceEngine>, busy: Arc<AtomicBool>, r
                     emit_log(&h, "info", "[Raccourcis] Raccourci ignoré (appuyé pendant une autre action).");
                     continue;
                 }
+                // Personnage changé depuis la dernière vérification : son profil avant d'agir.
+                apply_auto_profile(&h, &engine);
                 busy.store(true, Ordering::Relaxed);
                 let _ = h.emit("busy", json!({ "busy": true, "action": job.action }));
                 engine.stop_requested.store(false, Ordering::Relaxed);
@@ -390,6 +392,14 @@ pub fn zone_label(name: &str) -> &'static str {
 
 // ------------------------------------------------------------------ surveillance du jeu
 
+/// Profil automatique : le personnage au premier plan a un autre profil -> il est activé.
+fn apply_auto_profile(h: &AppHandle, engine: &PriceEngine) {
+    if let Some(msg) = engine.auto_profile() {
+        emit_log(h, "cal", msg);
+        let _ = h.emit("config", serde_json::to_value(engine.config()).unwrap_or(Value::Null));
+    }
+}
+
 /// Toutes les 1,5 s : fenêtre du jeu trouvée ? au premier plan ? panneau de l'HDV ouvert ?
 fn spawn_watcher(h: AppHandle, engine: Arc<PriceEngine>) {
     std::thread::Builder::new()
@@ -397,6 +407,7 @@ fn spawn_watcher(h: AppHandle, engine: Arc<PriceEngine>) {
         .spawn(move || {
             let mut last = Value::Null;
             loop {
+                apply_auto_profile(&h, &engine);
                 let cfg = engine.config();
                 let rect = engine.game.game_window_rect(&cfg);
                 let watched = !(cfg.window_process.is_empty() && cfg.window_title.is_empty());
@@ -408,6 +419,7 @@ fn spawn_watcher(h: AppHandle, engine: Arc<PriceEngine>) {
                     "focus": engine.game.game_has_focus(&cfg),
                     "panel": panel,
                     "paused": engine.paused.load(Ordering::Relaxed),
+                    "character": engine.character(),
                 });
                 if now != last {
                     let _ = h.emit("status", &now);
