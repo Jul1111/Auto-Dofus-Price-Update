@@ -76,4 +76,13 @@ listen("status", (s) => {
   setDot(paused ? "warn" : "");
   apply(); wake();
 });
-invoke("get_state").then((s) => { cfg = s.config || {}; paused = !!s.paused; if (paused) setDot("warn"); apply(); wake(); });
+// Le HUD peut démarrer avant le moteur : get_state est réessayé jusqu'à ce qu'il réponde.
+(async function init() {
+  for (let i = 0; i < 150; i++) {
+    try {
+      const s = await invoke("get_state");
+      cfg = s.config || {}; paused = !!s.paused; if (paused) setDot("warn"); apply(); wake();
+      return;
+    } catch (e) { await new Promise((r) => setTimeout(r, 200)); }
+  }
+})();

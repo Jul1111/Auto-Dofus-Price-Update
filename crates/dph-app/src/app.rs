@@ -41,6 +41,9 @@ pub struct App {
     pub busy: Arc<AtomicBool>,
     /// Changement de raccourci en cours : les raccourcis globaux sont suspendus (20 s au plus).
     pub capturing: Arc<CaptureState>,
+    /// Dernier état du jeu envoyé par la surveillance (aussi dans `snapshot` : une page qui
+    /// s'ouvre après le premier envoi l'a tout de suite, sans attendre un changement).
+    pub status: Arc<Mutex<Value>>,
     /// Version plus récente trouvée sur GitHub (voir `update`).
     pub update: Mutex<Option<dph_core::update::Release>>,
 }
@@ -96,10 +99,11 @@ impl App {
             jobs: Mutex::new(tx),
             busy: Arc::new(AtomicBool::new(false)),
             capturing: Arc::new(CaptureState::default()),
+            status: Arc::new(Mutex::new(Value::Null)),
             update: Mutex::new(None),
         };
         spawn_worker(handle.clone(), engine.clone(), app.busy.clone(), rx);
-        spawn_watcher(handle, engine);
+        spawn_watcher(handle, engine, app.status.clone());
         app.register_hotkeys();
         app.hotkeys.start();
         app
@@ -155,6 +159,7 @@ impl App {
             "config_path": self.cfg_path,
             "update": self.update.lock_safe().as_ref().map(crate::update::view),
             "install_kind": crate::update::install_kind(),
+            "status": self.status.lock_safe().clone(),
         })
     }
 }
@@ -401,7 +406,7 @@ fn apply_auto_profile(h: &AppHandle, engine: &PriceEngine) {
 }
 
 /// Toutes les 1,5 s : fenêtre du jeu trouvée ? au premier plan ? panneau de l'HDV ouvert ?
-fn spawn_watcher(h: AppHandle, engine: Arc<PriceEngine>) {
+fn spawn_watcher(h: AppHandle, engine: Arc<PriceEngine>, status: Arc<Mutex<Value>>) {
     std::thread::Builder::new()
         .name("surveillance".into())
         .spawn(move || {
@@ -422,6 +427,7 @@ fn spawn_watcher(h: AppHandle, engine: Arc<PriceEngine>) {
                     "character": engine.character(),
                 });
                 if now != last {
+                    *status.lock_safe() = now.clone();
                     let _ = h.emit("status", &now);
                     last = now;
                 }
