@@ -45,6 +45,7 @@
 - **One-click calibration**: the Auction House is found at any resolution and interface scale.
 - **Fast and light**: digits are read in a few milliseconds thanks to a model learned on your screen (Tesseract as a fallback), in a native executable.
 - **Unobtrusive**: a HUD over the game shows the result of each action (clicks pass through it), and profiles follow the character when playing several accounts.
+- **Always up to date**: a new version is announced at startup and installs in one click, file checked, without losing your settings.
 
 ## The interface in pictures
 
@@ -100,14 +101,14 @@
 
 ## Installation
 
-The Rust version has no release yet. The installer and a portable version are built on every update of this branch:
+Download the latest version (v2.0.0 or later) from the [Releases](https://github.com/Jul1111/Auto-Dofus-Price-Update/releases/latest):
 
-1. Open the [Version Rust (Tauri)](https://github.com/Jul1111/Auto-Dofus-Price-Update/actions/workflows/build-rust.yml) page of the **Actions** tab (GitHub sign-in required) and pick the latest successful run.
-2. Download the **DofusPriceHelper-Rust** artifact. It contains:
-   - **the NSIS installer** (`.exe`): no administrator rights needed, can be uninstalled from **Settings › Apps**;
-   - **the portable zip**: unzip it and run `dofus-price-helper.exe`, keeping the `tesseract` and `modele_hdv` folders next to it.
+- **`DofusPriceHelper-Setup-vX.Y.Z.exe`** (recommended): installer, no administrator rights needed, can be uninstalled from **Settings › Apps**.
+- **`Portable-DofusPriceHelper-vX.Y.Z.zip`**: no installation. Unzip it and run `dofus-price-helper.exe`, keeping the `tesseract` and `modele_hdv` folders next to it.
 
-Nothing else to install: Tesseract is included.
+Nothing else to install: Tesseract is included. **The tool then updates itself in one click**: when a version comes out, it is announced in the title bar, and the "Mettre à jour" (Update) button on the *Application* page downloads it, checks it, installs it and restarts the tool. Your settings and calibration are kept.
+
+Before the first Rust release, the installer and zip of every update of the branch are in the [Actions](https://github.com/Jul1111/Auto-Dofus-Price-Update/actions/workflows/build-rust.yml) tab (**DofusPriceHelper-Rust** artifact, GitHub sign-in required).
 
 > [!NOTE]
 > The executable is not signed and reads the keyboard. Windows SmartScreen may show "Windows protected your PC": click "More info", then "Run anyway". If Dofus runs as administrator, run the tool as administrator too: otherwise Windows blocks the input (the tool tells you).
@@ -156,6 +157,8 @@ cargo tauri build                                       # NSIS installer in targ
 ```
 
 CI ([`build-rust.yml`](.github/workflows/build-rust.yml)) checks formatting and clippy, runs the tests, then builds the installer and the portable zip, Tesseract included, on every push to `version-rust` and on every pull request to that branch.
+
+**Publishing a version**: set `version` to `X.Y.Z` in `Cargo.toml` (the only source of the version), merge into `version-rust`, then push the tag `vX.Y.Z` (`git tag vX.Y.Z && git push origin vX.Y.Z`). CI checks that the tag matches the version, then publishes the release (installer `DofusPriceHelper-Setup-vX.Y.Z.exe` and zip `Portable-DofusPriceHelper-vX.Y.Z.zip`): installed copies of the tool then offer it in one click.
 
 ## License
 
