@@ -282,6 +282,28 @@ pub fn quit(h: AppHandle) {
     h.exit(0);
 }
 
+/// « Vérifier maintenant » : la réponse arrive par l'événement `update`.
+#[tauri::command]
+pub fn update_check(h: AppHandle) {
+    std::thread::spawn(move || crate::update::check_now(&h, false));
+}
+
+/// « Mettre à jour » : téléchargement, vérification, installation puis redémarrage.
+#[tauri::command]
+pub fn update_install(h: AppHandle) -> Result<(), String> {
+    crate::update::install(&h)
+}
+
+/// Ouvre la page d'une release dans le navigateur (seulement celles du dépôt de l'outil).
+#[tauri::command]
+pub fn open_release_page(url: String) -> Result<(), String> {
+    let prefix = format!("https://github.com/{}/releases", dph_core::update::REPO);
+    if !url.starts_with(&prefix) {
+        return Err("adresse refusée".into());
+    }
+    std::process::Command::new("explorer").arg(&url).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

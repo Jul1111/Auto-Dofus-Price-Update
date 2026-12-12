@@ -2,12 +2,15 @@
 # Tesseract inclus. Installeur et zip téléchargeables dans l'onglet « Actions »
 # (artefact « DofusPriceHelper-Rust », 14 jours).
 # - À chaque push sur la branche version-rust, et sur les pull requests vers cette branche.
+# - Tag vX.Y.Z : en plus, release GitHub (installeur + zip portable) pour la mise à jour en un clic.
 # - Lancement à la main possible (workflow_dispatch).
 name: Version Rust (Tauri)
 
 on:
   push:
     branches: [version-rust]
+    # Release : pousser un tag vX.Y.Z (= version de Cargo.toml) publie l'installeur et le zip.
+    tags: ["v*"]
   pull_request:
     branches: [version-rust]
   workflow_dispatch:
@@ -70,20 +73,54 @@ jobs:
         # Ressources ajoutées seulement pour l'installeur (tesseract/ n'existe qu'en CI).
         run: cargo tauri build --config tauri.bundle.conf.json
 
-      - name: Zip portable
+      - name: Fichiers de la release (installeur et zip portable nommés pour la mise à jour)
+        id: files
         shell: pwsh
         run: |
-          $out = "dist/DofusPriceHelper-Rust"
+          $ver = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages |
+            Where-Object name -eq 'dph-app' | Select-Object -ExpandProperty version
+          $tag = "v$ver"
+          # Release : le tag doit être la version du code (sinon l'outil se croirait en retard).
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne $tag) {
+            throw "Tag $env:GITHUB_REF_NAME différent de la version du code ($tag) : modifier version dans Cargo.toml."
+          }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          # Noms attendus par la mise à jour en un clic (dph_core::update) ; le zip ne commence pas
+          # par « DofusPriceHelper » pour que l'ancienne version Python ne tente pas de l'installer.
+          $setup = Get-ChildItem target/release/bundle/nsis/*.exe | Select-Object -First 1
+          Copy-Item $setup.FullName "dist/DofusPriceHelper-Setup-$tag.exe"
+          $out = "dist/portable"
           New-Item -ItemType Directory -Force $out | Out-Null
           Copy-Item target/release/dofus-price-helper.exe $out
           Copy-Item -Recurse modele_hdv "$out/modele_hdv"
           Copy-Item -Recurse crates/dph-app/tesseract "$out/tesseract"
-          Compress-Archive -Path "$out/*" -DestinationPath "dist/DofusPriceHelper-Rust-portable.zip"
+          Compress-Archive -Path "$out/*" -DestinationPath "dist/Portable-DofusPriceHelper-$tag.zip"
+          Remove-Item -Recurse $out
+          "tag=$tag" >> $env:GITHUB_OUTPUT
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: DofusPriceHelper-Rust
-          path: |
-            target/release/bundle/nsis/*.exe
-            dist/*.zip
+          path: dist/*
           retention-days: 14
+
+  # Tag vX.Y.Z poussé : release GitHub (marquée « latest ») avec l'installeur et le zip portable.
+  # Seul ce job peut écrire dans le dépôt (créer la release).
+  release:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: DofusPriceHelper-Rust
+          path: dist
+
+      - name: Publier la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes --latest

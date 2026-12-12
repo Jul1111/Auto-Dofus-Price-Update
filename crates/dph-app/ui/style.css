@@ -616,3 +616,13 @@ kbd.k-accent{color:var(--accent);box-shadow:inset 0 -1px 0 var(--surface-4),0 0 
   .t-state,.t-hud,.t-stat{grid-column:span 6}
   .status{display:none}
 }
+
+/* Mise à jour de l'outil (page Application, pastille de la barre de titre) */
+.upcard{max-width:880px;margin-bottom:14px}
+.upcard .up-l{font-size:13.5px;color:var(--text-1)}
+.upact{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.upbar{height:6px;margin-top:10px;border-radius:3px;background:var(--surface-3);overflow:hidden}
+.upbar i{display:block;height:100%;background:var(--accent);transition:width var(--dur) var(--ease)}
+.upnotes{max-height:180px;overflow:auto;margin:10px 0 0;padding:10px 12px;border-radius:var(--r-md);background:var(--surface-2);border:1px solid var(--line);font:12.5px/1.55 var(--font-sans);color:var(--text-2);white-space:pre-wrap}
+.uppill{height:22px;cursor:pointer;border:0;font:inherit}
+.uppill .ic{width:13px;height:13px}
