@@ -84,6 +84,30 @@ pub fn is_game_window(title: &str, exe: &str, cfg: &Config) -> bool {
         || (!cfg.window_title.is_empty() && title.to_lowercase().contains(&cfg.window_title.to_lowercase()))
 }
 
+/// Ce que [`Game::input_price`] a fait.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Entry {
+    /// « copié », « saisi », « saisi + mis en vente », « saisi, PAS validé (…) »…
+    pub text: String,
+    /// Le prix est dans le presse-papier.
+    pub copied: bool,
+    /// Mis en vente par l'outil (validé).
+    pub listed: bool,
+    /// Relecture du champ fausse : PAS validé.
+    pub refused: bool,
+}
+
+impl Entry {
+    /// Fin du message « SUSPECT » : le prix a-t-il bien été copié ?
+    pub fn copy_note(&self) -> &'static str {
+        if self.copied {
+            "Copié seulement."
+        } else {
+            "Rien copié (presse-papier inaccessible)."
+        }
+    }
+}
+
 /// Saisie et lecture du jeu : écran (via l'OCR) + souris / clavier / presse-papier.
 pub struct Game {
     pub ocr: Arc<Ocr>,
@@ -201,12 +225,13 @@ impl Game {
 
     /// `paste=false` : copie seulement le prix. `paste=true` : clic sur « Prix du lot »
     /// (option) -> vidage -> saisie -> (mise en vente).
-    pub fn input_price(&self, value: i64, cfg: &Config, paste: bool, validate: bool) -> Result<String> {
+    pub fn input_price(&self, value: i64, cfg: &Config, paste: bool, validate: bool) -> Result<Entry> {
         let text = value.to_string();
         if !paste {
             self.take_clipboard(false);
-            self.set_clipboard(&text);
-            return Ok("copié".into());
+            let copied = self.set_clipboard(&text);
+            let note = if copied { "copié" } else { "presse-papier inaccessible : rien copié" };
+            return Ok(Entry { text: note.into(), copied, ..Entry::default() });
         }
         let use_clip = cfg.input_method == "paste";
         if use_clip {
@@ -216,6 +241,7 @@ impl Game {
                 return Err(Error::Other("presse-papier inaccessible : rien n'a été collé".into()));
             }
         }
+        self.input.take_blocked(); // repart de zéro
         let mut restore_mouse = None;
         if let (true, Some(pf)) = (cfg.click_field, point(&cfg.price_field)) {
             restore_mouse = Some(self.input.mouse_position());
@@ -241,14 +267,27 @@ impl Game {
                 sleep(secs(0.01));
             }
         }
-        let mut done = "saisi".to_string();
+        if self.input.take_blocked() {
+            // Windows refuse d'envoyer clics et touches à une fenêtre lancée en administrateur.
+            if let Some(m) = restore_mouse {
+                self.input.move_to(m);
+            }
+            if use_clip {
+                self.schedule_restore(0.0);
+            }
+            return Err(Error::Other(
+                "Windows a bloqué la saisie (Dofus lancé en administrateur ? lancer l'outil en administrateur aussi)".into(),
+            ));
+        }
+        let mut entry = Entry { text: "saisi".into(), copied: use_clip, ..Entry::default() };
         let mut validate = validate;
         if validate && self.can_verify(cfg) {
             sleep(secs(0.06));
             let (ok, got) = self.field_check(cfg, value, FIELD_TRIES)?;
             if !ok {
                 validate = false; // mauvais collage : on ne vend PAS
-                done = format!("saisi, PAS validé (champ lu : {} au lieu de {value})", got.map_or("?".into(), |g| g.to_string()));
+                entry.refused = true;
+                entry.text = format!("saisi, PAS validé (champ lu : {} au lieu de {value})", got.map_or("?".into(), |g| g.to_string()));
             }
         }
         if validate {
@@ -260,7 +299,8 @@ impl Game {
                 }
                 _ => self.input.press(Key::Enter),
             }
-            done = "saisi + mis en vente".into();
+            entry.listed = true;
+            entry.text = "saisi + mis en vente".into();
         }
         if let Some(m) = restore_mouse {
             self.input.move_to(m);
@@ -268,7 +308,7 @@ impl Game {
         if use_clip {
             self.schedule_restore(1.0); // laisser le jeu lire le presse-papier
         }
-        Ok(done)
+        Ok(entry)
     }
 
     /// Le champ « Prix du lot » affiche-t-il bien `expected` ? Relu sur ~0,5 s (le curseur

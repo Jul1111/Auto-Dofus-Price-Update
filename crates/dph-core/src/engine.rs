@@ -94,11 +94,30 @@ pub struct Summary {
     pub seconds: f64,
 }
 
+/// Ce que l'action a fait, pour les boucles (Ctrl+F3, Tout vendre) : elles décident sur ce
+/// champ, jamais sur le texte du message (qu'on peut reformuler sans rien casser).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Outcome {
+    /// Rien de particulier (lecture, rien à faire, erreur…).
+    #[default]
+    None,
+    /// Prix d'une de tes ventes modifié.
+    Modified,
+    /// Objet mis en vente (validé par l'outil).
+    Listed,
+    /// Prix suspect : copié seulement, en attente d'un 2e appui.
+    Suspect,
+    /// Modification ou vente non confirmée par le jeu : les boucles s'arrêtent.
+    Unconfirmed,
+}
+
 /// Résultat d'une action (affiché dans le journal et le HUD).
 #[derive(Clone, Debug, Serialize)]
 pub struct ActionResult {
     pub lot: Option<i64>,
     pub level: Level,
+    pub outcome: Outcome,
     pub message: String,
     #[serde(skip)]
     pub screen: ScreenRead,
@@ -120,6 +139,7 @@ impl ActionResult {
         Self {
             lot,
             level,
+            outcome: Outcome::None,
             message: message.into(),
             screen: ScreenRead::default(),
             new_price: None,
@@ -149,6 +169,11 @@ impl ActionResult {
 
     fn floored(mut self, p: Option<i64>) -> Self {
         self.floored_top = p;
+        self
+    }
+
+    fn outcome(mut self, o: Outcome) -> Self {
+        self.outcome = o;
         self
     }
 }
@@ -714,13 +739,14 @@ impl PriceEngine {
             && self.pending.lock_safe().is_some_and(|(l, p, t)| (l, p) == (-lot, new_p) && t_now - t <= cfg.confirm_window);
         if !problems.is_empty() && !forced {
             *self.pending.lock_safe() = Some((-lot, new_p, t_now)); // lot négatif : pas F1
-            self.game.input_price(new_p, &cfg, false, false)?;
+            let copy = self.game.input_price(new_p, &cfg, false, false)?;
             self.log("read", Some(lot), Some(lot), Some(&top), Some(new_p), "relist_suspect", &cfg);
             let more = if auto { String::new() } else { format!(" Appuyer à nouveau dans les {} s pour forcer.", fmt0(cfg.confirm_window)) };
-            return Ok(ActionResult::new(Some(lot), Level::Warn, format!("{prefix} | SUSPECT ({}). Copié seulement.{more}", problems.join("; ")))
+            return Ok(ActionResult::new(Some(lot), Level::Warn, format!("{prefix} | SUSPECT ({}). {}{more}", problems.join("; "), copy.copy_note()))
                 .screen(&sr)
                 .price(Some(new_p))
-                .hint("Suspect"));
+                .hint("Suspect")
+                .outcome(Outcome::Suspect));
         }
         *self.pending.lock_safe() = None;
         t0 = Instant::now();
@@ -759,7 +785,8 @@ impl PriceEngine {
             )
             .screen(&sr)
             .price(Some(new_p))
-            .hint("Confirmation bloquée"));
+            .hint("Confirmation bloquée")
+            .outcome(Outcome::Unconfirmed));
         }
         let mut confirmed = if self.dialog_state() == Some(Dialog::Ok) { " (confirmation validée)" } else { "" };
         if self.dialog_state().is_none() && check.value.is_some() && check.confidence >= cfg.min_confidence && cfg.relist_confirm_enter {
@@ -776,7 +803,11 @@ impl PriceEngine {
         if check.value.is_none() || check.confidence < cfg.min_confidence {
             self.my_prices.add(key.as_deref(), lot, Some(new_p), true, Some(mine_v));
             self.log("relist", Some(lot), Some(lot), Some(&top), Some(new_p), status, &cfg);
-            return Ok(ActionResult::new(Some(lot), Level::Ok, done_msg).screen(&sr).price(Some(new_p)).hint(format!("Modifié : {new_p}")));
+            return Ok(ActionResult::new(Some(lot), Level::Ok, done_msg)
+                .screen(&sr)
+                .price(Some(new_p))
+                .hint(format!("Modifié : {new_p}"))
+                .outcome(Outcome::Modified));
         }
         if check.value != Some(new_p) {
             self.log("relist", Some(lot), Some(lot), Some(&top), Some(new_p), "unconfirmed", &cfg);
@@ -787,11 +818,16 @@ impl PriceEngine {
             )
             .screen(&sr)
             .price(Some(new_p))
-            .hint("Modif. non confirmée"));
+            .hint("Modif. non confirmée")
+            .outcome(Outcome::Unconfirmed));
         }
         self.my_prices.add(key.as_deref(), lot, Some(new_p), true, Some(mine_v));
         self.log("relist", Some(lot), Some(lot), Some(&top), Some(new_p), status, &cfg);
-        Ok(ActionResult::new(Some(lot), Level::Ok, done_msg).screen(&sr).price(Some(new_p)).hint(format!("Modifié : {new_p}")))
+        Ok(ActionResult::new(Some(lot), Level::Ok, done_msg)
+            .screen(&sr)
+            .price(Some(new_p))
+            .hint(format!("Modifié : {new_p}"))
+            .outcome(Outcome::Modified))
     }
 
     fn dialog_state(&self) -> Option<Dialog> {
@@ -1039,7 +1075,7 @@ impl PriceEngine {
                         ocr.wait_change(mine_box, before.as_ref(), cfg.relist_delay, 0.05);
                         self.tick("clic", t0);
                         let mut res = self.relist_one(true).unwrap_or_else(|e| ActionResult::new(None, Level::Error, format!("Erreur: {e}")));
-                        let blocked = res.message.contains("NON confirmée") || res.hint == "Confirmation bloquée";
+                        let blocked = res.outcome == Outcome::Unconfirmed;
                         if res.level != Level::Ok && !blocked {
                             sleep(secs(0.15)); // lecture douteuse : on relit une fois
                             res = self.relist_one(true).unwrap_or_else(|e| ActionResult::new(None, Level::Error, format!("Erreur: {e}")));
@@ -1050,7 +1086,7 @@ impl PriceEngine {
                             cb(&res);
                         }
                         if res.level != Level::Ok {
-                            if res.message.contains("NON confirmée") || res.hint == "Confirmation bloquée" {
+                            if res.outcome == Outcome::Unconfirmed {
                                 stop = format!("ligne {} : {}", g + 1, res.message); // sécurité : arrêt
                                 return Err(Stop);
                             }
@@ -1058,7 +1094,7 @@ impl PriceEngine {
                             let note = if res.hint.is_empty() { format!("{:?}", res.level).to_lowercase() } else { res.hint.clone() };
                             changes.push(RowChange { row: g as usize + 1, lot: res.lot, old: res.old_price, new: res.new_price, modified: false, note, img: res.item_img.clone() });
                             // prix SUSPECT : décision voulue, pas un souci de lecture.
-                            if res.hint != "Suspect" {
+                            if res.outcome != Outcome::Suspect {
                                 fails += 1;
                             }
                             seen = seen.max(g);
@@ -1070,7 +1106,7 @@ impl PriceEngine {
                         }
                         fails = 0;
                         let m = (g, res.lot, res.old_price, res.new_price);
-                        let modified = res.message.contains("modifié");
+                        let modified = res.outcome == Outcome::Modified;
                         if modified && Some(m) == last_mod {
                             // Même ligne, même modification qu'à l'instant : sans effet.
                             bad.push(format!("ligne {} : modification répétée sans effet : {}", g + 1, res.message));
@@ -1206,7 +1242,7 @@ impl PriceEngine {
     /// Note la vente de cette ligne (clé, lot, prix actuel). Faux si on ne le sait pas.
     fn note_listed(&self, listed: &mut HashSet<(String, i64, i64)>, res: &ActionResult) -> bool {
         let key = self.row_ctx.lock_safe().key.clone();
-        let modified = res.level == Level::Ok && res.message.contains("modifié");
+        let modified = res.outcome == Outcome::Modified;
         let price = if modified { res.new_price } else { res.old_price };
         match (key, res.lot, price) {
             (Some(k), Some(l), Some(p)) => {
@@ -1232,20 +1268,21 @@ impl PriceEngine {
         let snap = || watch.iter().map(|r| ocr.grab(*r).unwrap_or_else(|_| Bgr::new(0, 0))).collect::<Vec<_>>();
         let mut before = snap();
         let first = self.sell_inner(false, true, None)?;
-        if first.level != Level::Ok || !first.message.contains("mis en vente") {
+        if first.outcome != Outcome::Listed {
             return Ok(first); // lecture suspecte / erreur : on ne boucle pas
         }
         let (mut lot, mut price, mut dumper) = (first.lot.unwrap(), first.new_price.unwrap(), first.floored_top);
         let mut segments: Vec<(i64, i64, usize)> = vec![(lot, price, 1)];
         let (mut n, mut stop) = (1usize, "limite atteinte".to_string());
         let mut sr = first.screen.clone();
-        let mut unverified = false;
+        let (mut unverified, mut unconfirmed) = (false, false);
         loop {
             ocr.wait_any_change(&watch, &before, cfg.sell_all_delay, 0.08);
             if let Some(b) = base {
                 let (err, full) = self.check_counter(&cfg, b, n);
                 if let Some(e) = err {
                     stop = e;
+                    unconfirmed = true;
                     break;
                 }
                 if full {
@@ -1293,7 +1330,7 @@ impl PriceEngine {
             // Quantité plus petite : nouveau prix, mêmes garde-fous.
             before = snap();
             let res = self.sell_inner(false, true, Some(sr.clone()))?;
-            if res.level != Level::Ok || !res.message.contains("mis en vente") {
+            if res.outcome != Outcome::Listed {
                 stop = format!("lot {sel} non vendu ({})", res.message);
                 break;
             }
@@ -1303,17 +1340,18 @@ impl PriceEngine {
         }
         let mut detail = segments.iter().map(|(l, p, c)| format!("{c}×{l} à {p}")).collect::<Vec<_>>().join(" + ");
         if let Some(b) = base {
-            if !stop.contains("non confirmée") {
+            if !unconfirmed {
                 detail += &format!(" | compteur {}→{} ✓", b.0, b.0 + n as i64);
             }
         } else if unverified {
             detail += " | compteur illisible, ventes non vérifiées";
         }
-        let level = if stop.contains("non confirmée") { Level::Warn } else { Level::Ok };
+        let (level, outcome) = if unconfirmed { (Level::Warn, Outcome::Unconfirmed) } else { (Level::Ok, Outcome::Listed) };
         Ok(ActionResult::new(Some(lot), level, format!("[TOUT] {detail} | arrêt : {stop}"))
             .screen(&sr)
             .price(Some(price))
-            .hint(format!("{n} lot{} mis en vente", if n > 1 { "s" } else { "" })))
+            .hint(format!("{n} lot{} mis en vente", if n > 1 { "s" } else { "" }))
+            .outcome(outcome))
     }
 
     /// Après n ventes, le compteur doit valoir EXACTEMENT base + n. Retourne (erreur, plein).
@@ -1465,25 +1503,31 @@ impl PriceEngine {
         let forced = self.pending.lock_safe().is_some_and(|(l, p, t)| (l, p) == (lot, new_p) && t_now - t <= cfg.confirm_window);
         if !problems.is_empty() && !forced {
             *self.pending.lock_safe() = Some((lot, new_p, t_now));
-            self.game.input_price(new_p, &cfg, false, false)?;
+            let copy = self.game.input_price(new_p, &cfg, false, false)?;
             self.log("read", Some(lot), sel, Some(&r), Some(new_p), "suspect", &cfg);
             return Ok(ActionResult::new(
                 Some(lot),
                 Level::Warn,
-                format!("{prefix} | SUSPECT ({}). Copié seulement. Appuyer à nouveau dans les {} s pour forcer.", problems.join("; "), fmt0(cfg.confirm_window)),
+                format!(
+                    "{prefix} | SUSPECT ({}). {} Appuyer à nouveau dans les {} s pour forcer.",
+                    problems.join("; "),
+                    copy.copy_note(),
+                    fmt0(cfg.confirm_window)
+                ),
             )
             .screen(&sr)
             .price(Some(new_p))
-            .hint("Suspect : appuyer à nouveau pour forcer"));
+            .hint("Suspect : appuyer à nouveau pour forcer")
+            .outcome(Outcome::Suspect));
         }
         *self.pending.lock_safe() = None;
         let paste = cfg.auto_paste || forced || force_validate;
         let validate = (cfg.auto_validate || force_validate) && !forced && problems.is_empty();
-        let done = self.game.input_price(new_p, &cfg, paste, validate)?;
-        let refused = done.contains("PAS validé");
+        let entry = self.game.input_price(new_p, &cfg, paste, validate)?;
+        let (done, refused) = (entry.text.clone(), entry.refused);
         if paste && !refused {
             // mise en vente faite par l'outil : sûre ; simple collage : mémoire courte
-            self.my_prices.add(key.as_deref(), lot, Some(new_p), done.contains("mis en vente"), None);
+            self.my_prices.add(key.as_deref(), lot, Some(new_p), entry.listed, None);
         }
         self.log(if paste { "sell" } else { "copy" }, Some(lot), sel, Some(&r), Some(new_p), if forced { "forced" } else { &done }, &cfg);
         let mut hint = done.clone();
@@ -1494,7 +1538,8 @@ impl PriceEngine {
             .screen(&sr)
             .price(Some(new_p))
             .hint(if refused { "Prix collé incorrect".to_string() } else { hint })
-            .floored(if floored { Some(rv) } else { None }))
+            .floored(if floored { Some(rv) } else { None })
+            .outcome(if entry.listed { Outcome::Listed } else { Outcome::None }))
     }
 
     /// Chemin du dossier de diagnostic (captures OCR) ; `None` = désactivé.
