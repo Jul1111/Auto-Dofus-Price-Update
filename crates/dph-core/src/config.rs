@@ -24,8 +24,21 @@ pub const POINT_FIELDS: [&str; 4] = ["price_field", "sell_button", "modify_butto
 
 /// Ambiances valides du thème sombre.
 pub const AMBIENCE_KEYS: [&str; 15] = [
-    "night", "amber", "forest", "ocean", "dofus_standard", "dofus_azur", "dofus_pourpre", "dofus_cendre",
-    "dofus_terre", "dofus_lavande", "dofus_orchidee", "dofus_jade", "dofus_lagon", "dofus_sylve", "dofus_braise",
+    "night",
+    "amber",
+    "forest",
+    "ocean",
+    "dofus_standard",
+    "dofus_azur",
+    "dofus_pourpre",
+    "dofus_cendre",
+    "dofus_terre",
+    "dofus_lavande",
+    "dofus_orchidee",
+    "dofus_jade",
+    "dofus_lagon",
+    "dofus_sylve",
+    "dofus_braise",
 ];
 
 pub fn default_hotkeys() -> IndexMap<String, String> {
@@ -350,9 +363,8 @@ impl Config {
         if !path.exists() {
             return defaults;
         }
-        let parsed: Result<Map<String, Value>, String> = fs::read_to_string(path)
-            .map_err(|e| e.to_string())
-            .and_then(|t| match serde_json::from_str::<Value>(&t) {
+        let parsed: Result<Map<String, Value>, String> =
+            fs::read_to_string(path).map_err(|e| e.to_string()).and_then(|t| match serde_json::from_str::<Value>(&t) {
                 Ok(Value::Object(m)) => Ok(m),
                 Ok(Value::Null) => Ok(Map::new()),
                 Ok(_) => Err("contenu inattendu".into()),
@@ -365,8 +377,7 @@ impl Config {
                 let keep = keep_unreadable(path);
                 eprintln!(
                     "[Config] Lecture impossible ({e}), valeurs par défaut.{}",
-                    keep.map(|k| format!(" Ancien fichier gardé : {}.", k.file_name().unwrap().to_string_lossy()))
-                        .unwrap_or_default()
+                    keep.map(|k| format!(" Ancien fichier gardé : {}.", k.file_name().unwrap().to_string_lossy())).unwrap_or_default()
                 );
                 return defaults;
             }

@@ -95,7 +95,12 @@ fn sell_pastes_undercut_price() {
 
 #[test]
 fn second_press_on_own_price_keeps_it() {
-    let cfg = Config { table_region: Some(vec![48, 242, 144, 138]), qty_region: Some(vec![18, 12, 82, 24]), fast_digits: false, ..Default::default() };
+    let cfg = Config {
+        table_region: Some(vec![48, 242, 144, 138]),
+        qty_region: Some(vec![18, 12, 82, 24]),
+        fast_digits: false,
+        ..Default::default()
+    };
     let Some((e, _input, _dir)) = engine("hdv_vente.png", cfg) else { return };
     // 35 est une de tes ventes (même lot, objet non reconnu : mémoire courte)
     e.my_prices.add(None, 1, Some(35), true, None);

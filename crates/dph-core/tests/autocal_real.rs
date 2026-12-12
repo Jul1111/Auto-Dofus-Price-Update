@@ -39,10 +39,8 @@ fn model() -> Model {
 
 #[test]
 fn item_keys_match_python() {
-    let keys: Vec<Option<String>> = ["nom_b5958d42.png", "nom_fd90eefb.png", "nom_660bbef6.png"]
-        .iter()
-        .map(|f| item_key(Some(&Bgr::load(&fx(f)).unwrap())))
-        .collect();
+    let keys: Vec<Option<String>> =
+        ["nom_b5958d42.png", "nom_fd90eefb.png", "nom_660bbef6.png"].iter().map(|f| item_key(Some(&Bgr::load(&fx(f)).unwrap()))).collect();
     assert_eq!(keys.iter().map(|k| k.as_deref().unwrap()).collect::<Vec<_>>(), PY_KEYS);
 }
 

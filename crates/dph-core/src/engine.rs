@@ -18,9 +18,11 @@ use crate::game::{measure_shift, Game, SCROLL_RETRY_WAIT, SCROLL_ZEROS};
 use crate::history::log_history;
 use crate::img::{rect_from_points, Bgr, Point, Region};
 use crate::my_prices::{item_key, now, MyPrices};
-use crate::ocr::{detect_rows, mine_regions, same_row, secs, surer, vote_mine, OcrEngine, Reading, ScreenRead, MINE_SURE, RELIST_READ_TRIES};
+use crate::ocr::{
+    detect_rows, mine_regions, same_row, secs, surer, vote_mine, OcrEngine, Reading, ScreenRead, MINE_SURE, RELIST_READ_TRIES,
+};
+use crate::pricing::{check_coherence, compute_price, derive_price, floor_price, fmt0, pick_best_lot};
 use crate::sync::LockExt;
-use crate::pricing::{check_coherence, compute_price, derive_price, fmt0, floor_price, pick_best_lot};
 
 pub const AUTO_RECAL_RETRY: f64 = 30.0;
 pub const CONFIRM_CLOSE_WAIT: f64 = 1.0;
@@ -681,11 +683,15 @@ impl PriceEngine {
             let fp = fp.unwrap();
             if cfg.floor_mode == "keep" {
                 self.log("observe", Some(lot), Some(lot), Some(&top), Some(mine_v), "floor_keep", &cfg);
-                return Ok(ActionResult::new(Some(lot), Level::Ok, format!("{head} | sous le plancher ({fp}) : prix actuel conservé, rien à faire"))
-                    .screen(&sr)
-                    .price(Some(mine_v))
-                    .hint("Plancher : prix gardé")
-                    .floored(Some(top_v)));
+                return Ok(ActionResult::new(
+                    Some(lot),
+                    Level::Ok,
+                    format!("{head} | sous le plancher ({fp}) : prix actuel conservé, rien à faire"),
+                )
+                .screen(&sr)
+                .price(Some(mine_v))
+                .hint("Plancher : prix gardé")
+                .floored(Some(top_v)));
             }
             new_p = fp;
             if mine_v <= new_p {
@@ -736,18 +742,22 @@ impl PriceEngine {
             }
         }
         let t_now = now();
-        let forced = !auto
-            && self.pending.lock_safe().is_some_and(|(l, p, t)| (l, p) == (-lot, new_p) && t_now - t <= cfg.confirm_window);
+        let forced = !auto && self.pending.lock_safe().is_some_and(|(l, p, t)| (l, p) == (-lot, new_p) && t_now - t <= cfg.confirm_window);
         if !problems.is_empty() && !forced {
             *self.pending.lock_safe() = Some((-lot, new_p, t_now)); // lot négatif : pas F1
             let copy = self.game.input_price(new_p, &cfg, false, false)?;
             self.log("read", Some(lot), Some(lot), Some(&top), Some(new_p), "relist_suspect", &cfg);
-            let more = if auto { String::new() } else { format!(" Appuyer à nouveau dans les {} s pour forcer.", fmt0(cfg.confirm_window)) };
-            return Ok(ActionResult::new(Some(lot), Level::Warn, format!("{prefix} | SUSPECT ({}). {}{more}", problems.join("; "), copy.copy_note()))
-                .screen(&sr)
-                .price(Some(new_p))
-                .hint("Suspect")
-                .outcome(Outcome::Suspect));
+            let more =
+                if auto { String::new() } else { format!(" Appuyer à nouveau dans les {} s pour forcer.", fmt0(cfg.confirm_window)) };
+            return Ok(ActionResult::new(
+                Some(lot),
+                Level::Warn,
+                format!("{prefix} | SUSPECT ({}). {}{more}", problems.join("; "), copy.copy_note()),
+            )
+            .screen(&sr)
+            .price(Some(new_p))
+            .hint("Suspect")
+            .outcome(Outcome::Suspect));
         }
         *self.pending.lock_safe() = None;
         t0 = Instant::now();
@@ -890,7 +900,11 @@ impl PriceEngine {
             .map(|s| detect_rows(&s, top, step))
             .unwrap_or_default();
         if ys.len() >= 2 && ys.windows(2).all(|w| ((w[1] - w[0]) - step).abs() as f64 <= 0.25 * step as f64) {
-            return ys.iter().map(|&y| (y, ((y - base) as f64 + shift as f64) / step as f64)).map(|(y, g)| (y, g.round_ties_even() as i64)).collect();
+            return ys
+                .iter()
+                .map(|&y| (y, ((y - base) as f64 + shift as f64) / step as f64))
+                .map(|(y, g)| (y, g.round_ties_even() as i64))
+                .collect();
         }
         self.visible_rows(cfg, shift + (y0 - base) as i64)
     }
@@ -989,13 +1003,20 @@ impl PriceEngine {
             return Ok(ActionResult::new(
                 None,
                 Level::Warn,
-                format!("[MAJ] Mode boucle désactivé (interrupteur « toute la liste » ou RELIST_AUTO). Utiliser {} ligne par ligne.", cfg.hotkeys["relist"]),
+                format!(
+                    "[MAJ] Mode boucle désactivé (interrupteur « toute la liste » ou RELIST_AUTO). Utiliser {} ligne par ligne.",
+                    cfg.hotkeys["relist"]
+                ),
             )
             .hint("Boucle désactivée"));
         }
         let Some((x0, y0)) = point(&cfg.relist_row).filter(|_| cfg.relist_step > 0) else {
-            return Ok(ActionResult::new(None, Level::Error, format!("[MAJ] Lignes non calibrées ({} ×2).", cfg.hotkeys["calibrate_rows"]))
-                .hint("Lignes à calibrer"));
+            return Ok(ActionResult::new(
+                None,
+                Level::Error,
+                format!("[MAJ] Lignes non calibrées ({} ×2).", cfg.hotkeys["calibrate_rows"]),
+            )
+            .hint("Lignes à calibrer"));
         };
         let step = cfg.relist_step as i32;
         let bx = (x0 - 80, y0 - step / 2, 260, step * cfg.relist_rows as i32);
@@ -1054,7 +1075,14 @@ impl PriceEngine {
                             stop = if self.is_paused() { "pause".into() } else { "arrêt demandé".into() };
                             return Err(Stop);
                         }
-                        self.report(LoopProgress { row: Some(g as usize + 1), done: done + skipped, changed, bad: bad.len(), total, finished: false });
+                        self.report(LoopProgress {
+                            row: Some(g as usize + 1),
+                            done: done + skipped,
+                            changed,
+                            bad: bad.len(),
+                            total,
+                            finished: false,
+                        });
                         if done as i64 >= cfg.relist_max {
                             stop = format!("limite {} lignes", cfg.relist_max);
                             return Err(Stop);
@@ -1075,7 +1103,8 @@ impl PriceEngine {
                         page_last_y = Some(y);
                         ocr.wait_change(mine_box, before.as_ref(), cfg.relist_delay, 0.05);
                         self.tick("clic", t0);
-                        let mut res = self.relist_one(true).unwrap_or_else(|e| ActionResult::new(None, Level::Error, format!("Erreur: {e}")));
+                        let mut res =
+                            self.relist_one(true).unwrap_or_else(|e| ActionResult::new(None, Level::Error, format!("Erreur: {e}")));
                         let blocked = res.outcome == Outcome::Unconfirmed;
                         if res.level != Level::Ok && !blocked {
                             sleep(secs(0.15)); // lecture douteuse : on relit une fois
@@ -1093,7 +1122,15 @@ impl PriceEngine {
                             }
                             bad.push(format!("ligne {} : {}", g + 1, res.message));
                             let note = if res.hint.is_empty() { format!("{:?}", res.level).to_lowercase() } else { res.hint.clone() };
-                            changes.push(RowChange { row: g as usize + 1, lot: res.lot, old: res.old_price, new: res.new_price, modified: false, note, img: res.item_img.clone() });
+                            changes.push(RowChange {
+                                row: g as usize + 1,
+                                lot: res.lot,
+                                old: res.old_price,
+                                new: res.new_price,
+                                modified: false,
+                                note,
+                                img: res.item_img.clone(),
+                            });
                             // prix SUSPECT : décision voulue, pas un souci de lecture.
                             if res.outcome != Outcome::Suspect {
                                 fails += 1;
@@ -1111,7 +1148,15 @@ impl PriceEngine {
                         if modified && Some(m) == last_mod {
                             // Même ligne, même modification qu'à l'instant : sans effet.
                             bad.push(format!("ligne {} : modification répétée sans effet : {}", g + 1, res.message));
-                            changes.push(RowChange { row: g as usize + 1, lot: res.lot, old: res.old_price, new: res.new_price, modified: false, note: "Modif. sans effet".into(), img: res.item_img.clone() });
+                            changes.push(RowChange {
+                                row: g as usize + 1,
+                                lot: res.lot,
+                                old: res.old_price,
+                                new: res.new_price,
+                                modified: false,
+                                note: "Modif. sans effet".into(),
+                                img: res.item_img.clone(),
+                            });
                             last_mod = None;
                             listed_ok = false;
                             seen = seen.max(g);
@@ -1121,7 +1166,15 @@ impl PriceEngine {
                             last_mod = Some(m);
                             // La ligne modifiée change de place : on reprend À CETTE POSITION.
                             changed += 1;
-                            changes.push(RowChange { row: g as usize + 1, lot: res.lot, old: res.old_price, new: res.new_price, modified: true, note: String::new(), img: res.item_img.clone() });
+                            changes.push(RowChange {
+                                row: g as usize + 1,
+                                lot: res.lot,
+                                old: res.old_price,
+                                new: res.new_price,
+                                modified: true,
+                                note: String::new(),
+                                img: res.item_img.clone(),
+                            });
                             seen = g - 1;
                             restart = true;
                             break;
@@ -1182,7 +1235,8 @@ impl PriceEngine {
                         }
                         swept = true;
                         let r = page_last_y.map_or(i32::MIN / 2, |y| y);
-                        let below: Vec<i64> = self.page_rows(&cfg, shift, base).into_iter().filter(|(y, _)| *y > r + step / 2).map(|(_, g)| g).collect();
+                        let below: Vec<i64> =
+                            self.page_rows(&cfg, shift, base).into_iter().filter(|(y, _)| *y > r + step / 2).map(|(_, g)| g).collect();
                         if below.is_empty() {
                             return Ok(());
                         }
@@ -1224,7 +1278,15 @@ impl PriceEngine {
             );
         }
         let complete = stop == "fin de la liste";
-        let summary = Summary { seen: done + skipped, changed, same, bad: bad.len(), stop: stop.clone(), complete, seconds: (secs_total * 10.0).round() / 10.0 };
+        let summary = Summary {
+            seen: done + skipped,
+            changed,
+            same,
+            bad: bad.len(),
+            stop: stop.clone(),
+            complete,
+            seconds: (secs_total * 10.0).round() / 10.0,
+        };
         let mut r = ActionResult::new(
             None,
             level,
@@ -1420,10 +1482,18 @@ impl PriceEngine {
             // Le jeu affiche par défaut le plus grand lot possible avec ton stock.
             let possible = prices.iter().filter(|(&l, _)| sel.is_none_or(|s| l <= s)).map(|(&l, &p)| (l, p)).collect();
             let Some(lot) = pick_best_lot(&possible, cfg.tie_tolerance).or(sel) else {
-                return Ok(ActionResult::new(None, Level::Error, format!("[{tag}] Aucun prix lu dans le tableau.")).screen(&sr).hint("Aucun prix lu"));
+                return Ok(ActionResult::new(None, Level::Error, format!("[{tag}] Aucun prix lu dans le tableau."))
+                    .screen(&sr)
+                    .hint("Aucun prix lu"));
             };
             if let Some(s) = sel.filter(|&s| s != lot) {
-                let new_p = compute_price(prices.get(&lot).copied().flatten(), &cfg.undercut_mode, cfg.undercut_value, &cfg.rounding, cfg.min_price);
+                let new_p = compute_price(
+                    prices.get(&lot).copied().flatten(),
+                    &cfg.undercut_mode,
+                    cfg.undercut_value,
+                    &cfg.rounding,
+                    cfg.min_price,
+                );
                 return Ok(ActionResult::new(
                     Some(lot),
                     Level::Warn,
@@ -1436,9 +1506,13 @@ impl PriceEngine {
             lot
         } else {
             if cfg.qty_region.is_none() {
-                return Ok(ActionResult::new(None, Level::Error, format!("Zone Quantité non calibrée ({} ×2).", cfg.hotkeys["calibrate_qty"]))
-                    .screen(&sr)
-                    .hint("Quantité à calibrer"));
+                return Ok(ActionResult::new(
+                    None,
+                    Level::Error,
+                    format!("Zone Quantité non calibrée ({} ×2).", cfg.hotkeys["calibrate_qty"]),
+                )
+                .screen(&sr)
+                .hint("Quantité à calibrer"));
             }
             let Some(s) = sel else {
                 return Ok(ActionResult::new(None, Level::Error, format!("[{tag}] Quantité illisible (lu : {:?}).", sr.selected_raw))
@@ -1455,7 +1529,9 @@ impl PriceEngine {
             None => {
                 let Some(est) = derive_price(lot, &prices) else {
                     self.log("read", Some(lot), sel, None, None, "no_price", &cfg);
-                    return Ok(ActionResult::new(Some(lot), Level::Error, format!("[{tag}] Aucun prix en vente.")).screen(&sr).hint("Aucun prix"));
+                    return Ok(ActionResult::new(Some(lot), Level::Error, format!("[{tag}] Aucun prix en vente."))
+                        .screen(&sr)
+                        .hint("Aucun prix"));
                 };
                 let conf = sr.prices.values().map(|x| x.confidence).fold(f64::INFINITY, f64::min);
                 problems.push(format!("personne ne vend le lot {lot}, prix estimé depuis les autres lots"));
@@ -1535,12 +1611,16 @@ impl PriceEngine {
         if let Some(f) = hint.get_mut(0..1) {
             f.make_ascii_uppercase();
         }
-        Ok(ActionResult::new(Some(lot), if refused { Level::Warn } else { Level::Ok }, format!("{prefix} | {done}{}", if forced { " (forcé)" } else { "" }))
-            .screen(&sr)
-            .price(Some(new_p))
-            .hint(if refused { "Prix collé incorrect".to_string() } else { hint })
-            .floored(if floored { Some(rv) } else { None })
-            .outcome(if entry.listed { Outcome::Listed } else { Outcome::None }))
+        Ok(ActionResult::new(
+            Some(lot),
+            if refused { Level::Warn } else { Level::Ok },
+            format!("{prefix} | {done}{}", if forced { " (forcé)" } else { "" }),
+        )
+        .screen(&sr)
+        .price(Some(new_p))
+        .hint(if refused { "Prix collé incorrect".to_string() } else { hint })
+        .floored(if floored { Some(rv) } else { None })
+        .outcome(if entry.listed { Outcome::Listed } else { Outcome::None }))
     }
 
     /// Chemin du dossier de diagnostic (captures OCR) ; `None` = désactivé.

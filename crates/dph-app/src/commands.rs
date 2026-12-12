@@ -187,10 +187,7 @@ pub fn backdrop_sample(app: St) -> Option<Value> {
     let (pos, size) = (w.outer_position().ok()?, w.outer_size().ok()?);
     let screen = app.engine.game.ocr.screen.clone();
     let win = (pos.x, pos.y, size.width as i32, size.height as i32);
-    let imgs: Vec<_> = bands_around(win, screen.bounds(), BACKDROP_BAND)
-        .into_iter()
-        .filter_map(|r| screen.grab(r).ok())
-        .collect();
+    let imgs: Vec<_> = bands_around(win, screen.bounds(), BACKDROP_BAND).into_iter().filter_map(|r| screen.grab(r).ok()).collect();
     backdrop_stats(&imgs)
 }
 
@@ -215,7 +212,11 @@ fn bands_around(win: dph_core::img::Region, bounds: dph_core::img::Region, band:
 fn backdrop_stats(imgs: &[dph_core::img::Bgr]) -> Option<Value> {
     let lin = |c: u8| {
         let c = c as f64 / 255.0;
-        if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
     };
     let (mut r, mut g, mut b, mut lums) = (0.0, 0.0, 0.0, Vec::new());
     for img in imgs {

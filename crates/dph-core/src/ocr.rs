@@ -228,9 +228,7 @@ pub fn parse_table(data: &OcrData, bounds: (usize, usize), inner_width: usize, s
     }
     let mut parsed: Vec<(i32, Option<i64>, Reading)> = Vec::new();
     for (_, mut ws) in rows {
-        ws.sort_by(|a, b| {
-            (a.left, &a.digits).cmp(&(b.left, &b.digits)).then(a.conf.partial_cmp(&b.conf).unwrap())
-        });
+        ws.sort_by(|a, b| (a.left, &a.digits).cmp(&(b.left, &b.digits)).then(a.conf.partial_cmp(&b.conf).unwrap()));
         let price_w: Vec<&W> = ws.iter().filter(|w| !w.is_lot).collect();
         if price_w.is_empty() {
             continue;
@@ -393,7 +391,9 @@ pub fn find_field(src: &Bgr) -> Option<Bgr> {
         let (blobs, _) = components(&dark, src.w, src.h, false);
         let best = blobs
             .iter()
-            .filter(|b| (60..=400).contains(&b.w) && (12..=60).contains(&b.h) && b.w >= 3 * b.h && b.area as f64 >= 0.6 * (b.w * b.h) as f64)
+            .filter(|b| {
+                (60..=400).contains(&b.w) && (12..=60).contains(&b.h) && b.w >= 3 * b.h && b.area as f64 >= 0.6 * (b.w * b.h) as f64
+            })
             .fold(None::<&img::Blob>, |acc, b| match acc {
                 Some(a) if a.area >= b.area => Some(a),
                 _ => Some(b),
@@ -467,9 +467,8 @@ pub fn drop_caret(th: &Gray) -> Gray {
     }
     let (top, bot) = (band[0], *band.last().unwrap());
     let col_any = |y0: usize, y1: usize, x: usize| (y0..y1.min(h)).any(|y| ink[y * w + x]);
-    let cand: Vec<usize> = (0..w)
-        .filter(|&x| col_any(0, top.saturating_sub(1), x) && col_any(bot + 2, h, x) && col_any(top, bot + 1, x))
-        .collect();
+    let cand: Vec<usize> =
+        (0..w).filter(|&x| col_any(0, top.saturating_sub(1), x) && col_any(bot + 2, h, x) && col_any(top, bot + 1, x)).collect();
     let mut out = th.clone();
     let mut runs: Vec<(usize, usize)> = Vec::new();
     for &c in &cand {
@@ -592,9 +591,7 @@ impl Ocr {
     }
 
     fn tess(&self) -> Result<&Tesseract> {
-        self.tesseract
-            .as_ref()
-            .ok_or_else(|| crate::Error::Tesseract("Tesseract introuvable : installer la version 5 ou plus".into()))
+        self.tesseract.as_ref().ok_or_else(|| crate::Error::Tesseract("Tesseract introuvable : installer la version 5 ou plus".into()))
     }
 
     pub fn stats(&self, e: OcrEngine) -> usize {
@@ -604,11 +601,7 @@ impl Ocr {
     /// Lecture rapide si les chiffres sont appris et tous reconnus avec certitude ; sinon
     /// Tesseract (qui sert aussi à apprendre). Contrôle croisé régulier.
     fn ocr(&self, comp: &Gray, bounds: &[(usize, usize)], cfg: &Config, force_tesseract: bool) -> Result<(OcrData, OcrEngine)> {
-        let fast = if cfg.fast_digits && !force_tesseract {
-            self.digits.lock_safe().read_data(comp, Some(bounds))
-        } else {
-            None
-        };
+        let fast = if cfg.fast_digits && !force_tesseract { self.digits.lock_safe().read_data(comp, Some(bounds)) } else { None };
         if let Some(f) = &fast {
             let n = self.fast_count.fetch_add(1, Ordering::Relaxed) + 1;
             if n % CROSS_CHECK_EVERY != 0 {
@@ -821,9 +814,12 @@ mod tests {
     fn table_rows_and_deduced_lot() {
         // inner width 200, split 0.45 : lot à gauche (x < 100)
         let data = vec![
-            w("1", 20, 10, 1, 95.0), w("35", 150, 10, 1, 96.0),
+            w("1", 20, 10, 1, 95.0),
+            w("35", 150, 10, 1, 96.0),
             w("184", 150, 40, 2, 92.0), // lot illisible : déduit = 10
-            w("100", 20, 70, 3, 95.0), w("1", 140, 70, 3, 90.0), w("789", 160, 70, 3, 91.0),
+            w("100", 20, 70, 3, 95.0),
+            w("1", 140, 70, 3, 90.0),
+            w("789", 160, 70, 3, 91.0),
         ];
         let t = parse_table(&data, (0, 200), 200, 0.45, &[1, 10, 100, 1000]);
         assert_eq!(t[&1].value, Some(35));

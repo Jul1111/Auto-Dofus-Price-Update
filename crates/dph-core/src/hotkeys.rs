@@ -143,7 +143,7 @@ impl HotkeyPoller {
     }
 
     pub fn poll_once(&self) {
-        let (fire, ) = {
+        let (fire,) = {
             let mut g = self.inner.lock_safe();
             if g.0.is_empty() {
                 return;

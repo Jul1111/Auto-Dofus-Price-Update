@@ -12,8 +12,8 @@ use dph_core::game::Game;
 use dph_core::hotkeys::{CaptureState, HotkeyPoller};
 use dph_core::ocr::Ocr;
 use dph_core::pricing::{compute_price, floor_price};
-use dph_core::tesseract::Tesseract;
 use dph_core::sync::LockExt;
+use dph_core::tesseract::Tesseract;
 use dph_core::{anchor, autocal, paths, platform};
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -68,13 +68,11 @@ impl App {
         let ocr = Ocr::new(screen, tess, Some(paths::digits_path())).with_base_digits();
         let model_dir = autocal::model_dir();
         let game = Game::new(Arc::new(ocr), input, Some(model_dir.clone()));
-        let engine = Arc::new(
-            PriceEngine::new(cfg, Some(cfg_path.clone()), game).with_paths(
-                paths::history_path(),
-                Some(paths::my_prices_path()),
-                Some(model_dir),
-            ),
-        );
+        let engine = Arc::new(PriceEngine::new(cfg, Some(cfg_path.clone()), game).with_paths(
+            paths::history_path(),
+            Some(paths::my_prices_path()),
+            Some(model_dir),
+        ));
         {
             let h = handle.clone();
             *engine.progress.lock_safe() = Some(Box::new(move |r: &ActionResult| {
@@ -272,7 +270,14 @@ fn run_job(h: &AppHandle, engine: &PriceEngine, action: &str) {
         let (st, r) = engine.calibrate_rect(name, None);
         let label = zone_label(name);
         if st == "first" {
-            emit_log(h, "cal", format!("[Calibration] {label} : coin 1 = ({}, {}). Placer la souris sur le coin opposé, puis appuyer à nouveau.", r.0, r.1));
+            emit_log(
+                h,
+                "cal",
+                format!(
+                    "[Calibration] {label} : coin 1 = ({}, {}). Placer la souris sur le coin opposé, puis appuyer à nouveau.",
+                    r.0, r.1
+                ),
+            );
         } else {
             emit_log(h, "ok", format!("[Calibration] {label} = {} × {} à ({}, {}).", r.2, r.3, r.0, r.1));
             let hint = anchor::zone_hint(name, r).or_else(|| anchor::cut_text_hint(engine.game.ocr.screen.as_ref(), name, Some(r)));
@@ -341,7 +346,14 @@ fn run_job(h: &AppHandle, engine: &PriceEngine, action: &str) {
         "calibrate_button" => point("sell_button"),
         "calibrate_modify" => point("modify_button"),
         "calibrate_rows" => match engine.calibrate_rows(None) {
-            Ok(("first", p, _)) => emit_log(h, "cal", format!("[Calibration] Lignes : 1re ligne en ({}, {}). Placer la souris sur la 2e ligne, puis appuyer à nouveau.", p.0, p.1)),
+            Ok(("first", p, _)) => emit_log(
+                h,
+                "cal",
+                format!(
+                    "[Calibration] Lignes : 1re ligne en ({}, {}). Placer la souris sur la 2e ligne, puis appuyer à nouveau.",
+                    p.0, p.1
+                ),
+            ),
             Ok((_, p, step)) => {
                 emit_log(h, "ok", format!("[Calibration] Lignes : 1re en ({}, {}), hauteur {step} px.", p.0, p.1));
                 let _ = h.emit("config", serde_json::to_value(engine.config()).unwrap_or(Value::Null));
@@ -383,11 +395,8 @@ fn spawn_watcher(h: AppHandle, engine: Arc<PriceEngine>) {
                 let cfg = engine.config();
                 let rect = engine.game.game_window_rect(&cfg);
                 let watched = !(cfg.window_process.is_empty() && cfg.window_title.is_empty());
-                let panel = if region(&cfg.anchor_region).is_some() || cfg.table_region.is_some() {
-                    engine.game.detect_panel(&cfg)
-                } else {
-                    None
-                };
+                let panel =
+                    if region(&cfg.anchor_region).is_some() || cfg.table_region.is_some() { engine.game.detect_panel(&cfg) } else { None };
                 let now = json!({
                     "watched": watched,
                     "found": rect.is_some(),

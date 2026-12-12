@@ -181,8 +181,7 @@ impl Gray {
         let (y0, y1) = clamp_span(y, h, self.h);
         let mut out = Gray::new(x1 - x0, y1 - y0, 0);
         for yy in y0..y1 {
-            out.data[(yy - y0) * out.w..(yy - y0 + 1) * out.w]
-                .copy_from_slice(&self.data[yy * self.w + x0..yy * self.w + x1]);
+            out.data[(yy - y0) * out.w..(yy - y0 + 1) * out.w].copy_from_slice(&self.data[yy * self.w + x0..yy * self.w + x1]);
         }
         out
     }
@@ -238,11 +237,7 @@ impl Gray {
         }
         let scale = 255.0 / (mx - mn) as f64;
         let shift = -(mn as f64) * scale;
-        Gray {
-            w: self.w,
-            h: self.h,
-            data: self.data.iter().map(|&v| sat_u8((v as f64 * scale + shift).round_ties_even())).collect(),
-        }
+        Gray { w: self.w, h: self.h, data: self.data.iter().map(|&v| sat_u8((v as f64 * scale + shift).round_ties_even())).collect() }
     }
 }
 
@@ -386,11 +381,7 @@ pub fn resize_cubic(src: &Gray, nw: usize, nh: usize) -> Gray {
         for &sy in yi {
             if rows[sy].is_none() {
                 let line = &src.data[sy * src.w..(sy + 1) * src.w];
-                rows[sy] = Some(
-                    xt.iter()
-                        .map(|(xi, xc)| (0..4).map(|k| line[xi[k]] as i32 * xc[k]).sum())
-                        .collect(),
-                );
+                rows[sy] = Some(xt.iter().map(|(xi, xc)| (0..4).map(|k| line[xi[k]] as i32 * xc[k]).sum()).collect());
             }
         }
         for dx in 0..nw {
@@ -542,15 +533,13 @@ pub fn gaussian_blur(src: &Gray, sigma: f64) -> Gray {
     let mut tmp = vec![0f64; src.w * src.h];
     for y in 0..src.h {
         for x in 0..src.w {
-            tmp[y * src.w + x] =
-                ker.iter().enumerate().map(|(j, k)| k * src.at(refl(x as i64 + j as i64 - r, src.w), y) as f64).sum();
+            tmp[y * src.w + x] = ker.iter().enumerate().map(|(j, k)| k * src.at(refl(x as i64 + j as i64 - r, src.w), y) as f64).sum();
         }
     }
     let mut out = Gray::new(src.w, src.h, 0);
     for y in 0..src.h {
         for x in 0..src.w {
-            let v: f64 =
-                ker.iter().enumerate().map(|(j, k)| k * tmp[refl(y as i64 + j as i64 - r, src.h) * src.w + x]).sum();
+            let v: f64 = ker.iter().enumerate().map(|(j, k)| k * tmp[refl(y as i64 + j as i64 - r, src.h) * src.w + x]).sum();
             out.data[y * src.w + x] = v.round().clamp(0.0, 255.0) as u8;
         }
     }

@@ -91,9 +91,7 @@ impl MyPrices {
             }
         }
         // clé None = objet non reconnu à ce moment-là : peut être le même objet (prudence)
-        [key.map(String::from), None]
-            .into_iter()
-            .any(|k| g.short.get(&(k, lot, price)).map_or(false, |ts| t - ts <= short_ttl))
+        [key.map(String::from), None].into_iter().any(|k| g.short.get(&(k, lot, price)).map_or(false, |ts| t - ts <= short_ttl))
     }
 
     /// Après un parcours COMPLET de « mes ventes » : seules les ventes vues existent encore.

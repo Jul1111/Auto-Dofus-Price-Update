@@ -9,8 +9,19 @@ use crate::ocr::Reading;
 use crate::sync::LockExt;
 
 pub const HISTORY_HEADER: [&str; 13] = [
-    "ts", "datetime", "action", "lot", "selected_qty", "read_price", "confidence", "new_price", "status", "mode", "value",
-    "rounding", "item",
+    "ts",
+    "datetime",
+    "action",
+    "lot",
+    "selected_qty",
+    "read_price",
+    "confidence",
+    "new_price",
+    "status",
+    "mode",
+    "value",
+    "rounding",
+    "item",
 ];
 
 static LOCK: Mutex<()> = Mutex::new(());
@@ -25,7 +36,16 @@ fn py_float(v: f64) -> String {
 
 /// Une ligne d'historique (colonne « item » laissée vide : gardée pour la compatibilité).
 #[allow(clippy::too_many_arguments)]
-pub fn log_history(path: &Path, action: &str, lot: Option<i64>, selected: Option<i64>, reading: Option<&Reading>, new_price: Option<i64>, status: &str, cfg: &Config) {
+pub fn log_history(
+    path: &Path,
+    action: &str,
+    lot: Option<i64>,
+    selected: Option<i64>,
+    reading: Option<&Reading>,
+    new_price: Option<i64>,
+    status: &str,
+    cfg: &Config,
+) {
     let now = chrono::Local::now();
     let opt = |v: Option<i64>| v.filter(|&v| v != 0).map(|v| v.to_string()).unwrap_or_default();
     let row = vec![
@@ -140,10 +160,20 @@ mod tests {
             "100,d,relist,1,1,35,95,34,modified,fixed,1.0,none,",
             "100,d,relist,1,1,35,95,34,unconfirmed,fixed,1.0,none,",
         ];
-        std::fs::write(&p, format!("{}
+        std::fs::write(
+            &p,
+            format!(
+                "{}
 {}
-", HISTORY_HEADER.join(","), rows.join("
-"))).unwrap();
+",
+                HISTORY_HEADER.join(","),
+                rows.join(
+                    "
+"
+                )
+            ),
+        )
+        .unwrap();
         assert_eq!(day_stats(&p, 100.0), DayStats { sold: 2, relisted: 1, kamas: 54 });
         assert_eq!(day_stats(&dir.path().join("absent.csv"), 0.0), DayStats::default());
     }

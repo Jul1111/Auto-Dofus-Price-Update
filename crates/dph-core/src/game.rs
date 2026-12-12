@@ -486,8 +486,7 @@ impl Game {
 /// Ligne des boutons (image de 7 px de haut) -> "relist" | "sell" | `None`.
 pub fn detect_panel_in(img: &Bgr) -> Option<&'static str> {
     let g = img.to_gray();
-    let line: Vec<f64> =
-        (0..g.w).map(|x| (0..g.h).map(|y| g.at(x, y) as f64).sum::<f64>() / g.h as f64).collect();
+    let line: Vec<f64> = (0..g.w).map(|x| (0..g.h).map(|y| g.at(x, y) as f64).sum::<f64>() / g.h as f64).collect();
     let mean = line.iter().sum::<f64>() / line.len() as f64;
     if mean < 48.0 {
         return None; // tout sombre : panneau vide

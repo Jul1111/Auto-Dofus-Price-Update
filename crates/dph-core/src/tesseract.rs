@@ -136,16 +136,18 @@ impl Tesseract {
     /// Retourne aussi un avertissement éventuel.
     pub fn setup(config_cmd: &str, bundled: Option<&Path>) -> std::result::Result<(Tesseract, Option<String>), String> {
         let mut installed: Vec<PathBuf> = Vec::new();
-        for c in [Some(PathBuf::from(config_cmd)).filter(|_| !config_cmd.is_empty()), which("tesseract")]
-            .into_iter()
-            .flatten()
-        {
+        for c in [Some(PathBuf::from(config_cmd)).filter(|_| !config_cmd.is_empty()), which("tesseract")].into_iter().flatten() {
             if c.exists() && !installed.contains(&c) {
                 installed.push(c);
             }
         }
-        let candidates: Vec<(PathBuf, Option<(u32, u32)>, &str)> =
-            installed.into_iter().map(|c| { let v = tesseract_version(&c); (c, v, "installé") }).collect();
+        let candidates: Vec<(PathBuf, Option<(u32, u32)>, &str)> = installed
+            .into_iter()
+            .map(|c| {
+                let v = tesseract_version(&c);
+                (c, v, "installé")
+            })
+            .collect();
         let mut good: Vec<_> = candidates.iter().filter(|c| c.1.map_or(false, |v| v >= MIN_TESSERACT)).cloned().collect();
         if good.is_empty() {
             if let Some(b) = bundled.filter(|b| b.exists()) {
@@ -162,9 +164,9 @@ impl Tesseract {
             Some((a, b)) => format!("Tesseract {a}.{b} ({origin})"),
             None => format!("Tesseract ({origin})"),
         };
-        let warn = ver.filter(|v| *v < MIN_TESSERACT).map(|(a, b)| {
-            format!("Tesseract {a}.{b} est ancien : la version 5 ou plus est recommandée (lectures plus fiables).")
-        });
+        let warn = ver
+            .filter(|v| *v < MIN_TESSERACT)
+            .map(|(a, b)| format!("Tesseract {a}.{b} est ancien : la version 5 ou plus est recommandée (lectures plus fiables)."));
         Ok((Tesseract { cmd, used }, warn))
     }
 

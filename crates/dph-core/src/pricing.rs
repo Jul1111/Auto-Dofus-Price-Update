@@ -56,8 +56,7 @@ pub fn compute_price(price: Option<i64>, mode: &str, value: f64, rounding: &str,
 
 /// Lot au meilleur prix unitaire. Ex aequo (± tolérance) -> plus petit lot.
 pub fn pick_best_lot(prices: &Prices, tolerance: f64) -> Option<i64> {
-    let unit: Vec<(i64, f64)> =
-        prices.iter().filter_map(|(&l, p)| p.filter(|&p| p != 0).map(|p| (l, p as f64 / l as f64))).collect();
+    let unit: Vec<(i64, f64)> = prices.iter().filter_map(|(&l, p)| p.filter(|&p| p != 0).map(|p| (l, p as f64 / l as f64))).collect();
     let best = unit.iter().map(|u| u.1).fold(f64::NAN, f64::max);
     if unit.is_empty() {
         return None;
@@ -78,11 +77,8 @@ fn median(mut v: Vec<f64>) -> f64 {
 /// Écart du prix unitaire du lot vs les autres lots (chiffre perdu ou ajouté).
 pub fn check_coherence(lot: i64, prices: &Prices, max_ratio: f64) -> Option<String> {
     let p = prices.get(&lot).copied().flatten().filter(|&p| p != 0)?;
-    let others: Vec<f64> = prices
-        .iter()
-        .filter(|(&l, q)| l != lot && q.map_or(false, |q| q != 0))
-        .map(|(&l, q)| q.unwrap() as f64 / l as f64)
-        .collect();
+    let others: Vec<f64> =
+        prices.iter().filter(|(&l, q)| l != lot && q.map_or(false, |q| q != 0)).map(|(&l, q)| q.unwrap() as f64 / l as f64).collect();
     if others.is_empty() {
         return None;
     }
@@ -93,12 +89,7 @@ pub fn check_coherence(lot: i64, prices: &Prices, max_ratio: f64) -> Option<Stri
     }
     let ratio = u / reference;
     if ratio > max_ratio || ratio < 1.0 / max_ratio {
-        return Some(format!(
-            "prix unitaire {} vs {} pour les autres lots (x{:.1})",
-            fmt0(u),
-            fmt0(reference),
-            ratio
-        ));
+        return Some(format!("prix unitaire {} vs {} pour les autres lots (x{:.1})", fmt0(u), fmt0(reference), ratio));
     }
     None
 }

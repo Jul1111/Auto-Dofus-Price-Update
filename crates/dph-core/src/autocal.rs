@@ -79,9 +79,7 @@ impl Model {
     pub fn load(dir: &Path) -> Result<Model> {
         let raw: RawModel = serde_json::from_str(&std::fs::read_to_string(dir.join("modele.json"))?)
             .map_err(|e| Error::Other(format!("modèle de l'HDV illisible : {e}")))?;
-        let part = |p: RawPart| -> Result<Part> {
-            Ok(Part { img: Gray::load(&dir.join(&p.file))?, at: p.at, search: p.search })
-        };
+        let part = |p: RawPart| -> Result<Part> { Ok(Part { img: Gray::load(&dir.join(&p.file))?, at: p.at, search: p.search }) };
         let mut landmarks = IndexMap::new();
         for (k, v) in raw.landmarks {
             landmarks.insert(k, part(v)?);
@@ -258,8 +256,7 @@ pub fn fit_frame(screen: &Gray, model: &Model, hx: f64, hy: f64, s0: f64) -> (f6
             let a: Vec<[f64; 3]> = pts.iter().map(|&(m, _, k)| [1.0 - k as f64, k as f64, m]).collect();
             let b: Vec<f64> = pts.iter().map(|p| p.1).collect();
             sol = lstsq3(&a, &b);
-            let res: Vec<f64> =
-                a.iter().zip(&b).map(|(r, &bv)| (r[0] * sol[0] + r[1] * sol[1] + r[2] * sol[2] - bv).abs()).collect();
+            let res: Vec<f64> = a.iter().zip(&b).map(|(r, &bv)| (r[0] * sol[0] + r[1] * sol[1] + r[2] * sol[2] - bv).abs()).collect();
             let lim = 3.0f64.max(2.5 * median(res.clone()));
             let keep: Vec<bool> = res.iter().map(|&r| r <= lim).collect();
             let nkeep = keep.iter().filter(|&&k| k).count();

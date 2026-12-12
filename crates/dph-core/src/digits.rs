@@ -186,17 +186,8 @@ impl DigitReader {
 
     /// (ressemblance max à son chiffre, ressemblance max aux autres chiffres).
     fn sims(&self, v: &[f32], digit: usize, skip: Option<usize>) -> (f64, f64) {
-        let own = self.samples[digit]
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| Some(*i) != skip)
-            .map(|(_, s)| dot(v, s))
-            .fold(-1.0, f64::max);
-        let other = (0..10)
-            .filter(|&d| d != digit)
-            .flat_map(|d| self.samples[d].iter())
-            .map(|s| dot(v, s))
-            .fold(-1.0, f64::max);
+        let own = self.samples[digit].iter().enumerate().filter(|(i, _)| Some(*i) != skip).map(|(_, s)| dot(v, s)).fold(-1.0, f64::max);
+        let other = (0..10).filter(|&d| d != digit).flat_map(|d| self.samples[d].iter()).map(|s| dot(v, s)).fold(-1.0, f64::max);
         (own, other)
     }
 
@@ -276,8 +267,7 @@ impl DigitReader {
             return 0;
         }
         let text_h = median(&mut comps.iter().map(|c| c.3 as f64).collect::<Vec<_>>());
-        let mut glyphs: Vec<BoxXYWH> =
-            comps.into_iter().filter(|c| 0.8 * text_h <= c.3 as f64 && c.3 as f64 <= 1.3 * text_h).collect();
+        let mut glyphs: Vec<BoxXYWH> = comps.into_iter().filter(|c| 0.8 * text_h <= c.3 as f64 && c.3 as f64 <= 1.3 * text_h).collect();
         glyphs.sort();
         if glyphs.len() != text.chars().count() || !is_digits(text) {
             return 0;
@@ -397,8 +387,7 @@ impl DigitReader {
         if words.len() >= 3 {
             let whole = [(0usize, binary.h)];
             for &(y0, y1) in bounds.unwrap_or(&whole) {
-                let seg: Vec<BoxXYWH> =
-                    comps.iter().copied().filter(|c| y0 as f64 <= center_y(c) && center_y(c) < y1 as f64).collect();
+                let seg: Vec<BoxXYWH> = comps.iter().copied().filter(|c| y0 as f64 <= center_y(c) && center_y(c) < y1 as f64).collect();
                 let mut tall: Vec<f64> = seg.iter().filter(|c| c.3 >= 8).map(|c| c.3 as f64).collect();
                 if tall.is_empty() {
                     continue;
@@ -511,15 +500,13 @@ impl DigitReader {
         let whole = [(0usize, binary.h)];
         let mut line_no = 0;
         for &(y0, y1) in bounds.unwrap_or(&whole) {
-            let seg: Vec<BoxXYWH> =
-                comps.iter().copied().filter(|c| y0 as f64 <= center_y(c) && center_y(c) < y1 as f64).collect();
+            let seg: Vec<BoxXYWH> = comps.iter().copied().filter(|c| y0 as f64 <= center_y(c) && center_y(c) < y1 as f64).collect();
             let mut tall: Vec<f64> = seg.iter().filter(|c| c.3 >= 8).map(|c| c.3 as f64).collect();
             if tall.is_empty() {
                 continue;
             }
             let text_h = median(&mut tall);
-            let mut glyphs: Vec<BoxXYWH> =
-                seg.into_iter().filter(|c| 0.8 * text_h <= c.3 as f64 && c.3 as f64 <= 1.3 * text_h).collect();
+            let mut glyphs: Vec<BoxXYWH> = seg.into_iter().filter(|c| 0.8 * text_h <= c.3 as f64 && c.3 as f64 <= 1.3 * text_h).collect();
             glyphs.sort_by(|a, b| (center_y(a), a.0).partial_cmp(&(center_y(b), b.0)).unwrap());
             let mut lines: Vec<Vec<BoxXYWH>> = Vec::new();
             for c in glyphs {
@@ -623,12 +610,7 @@ fn read_npy(bytes: &[u8]) -> Result<Vec<Vec480>, String> {
         return Err(format!("format inattendu : {header}"));
     }
     let re = regex::Regex::new(r"'shape':\s*\(([^)]*)\)").unwrap();
-    let shape: Vec<usize> = re
-        .captures(header)
-        .ok_or("forme absente")?[1]
-        .split(',')
-        .filter_map(|s| s.trim().parse().ok())
-        .collect();
+    let shape: Vec<usize> = re.captures(header).ok_or("forme absente")?[1].split(',').filter_map(|s| s.trim().parse().ok()).collect();
     if shape.len() != 3 || shape[1] != NORM_H || shape[2] != NORM_W {
         return Err(format!("forme inattendue : {shape:?}"));
     }
