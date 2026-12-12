@@ -10,6 +10,8 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::sync::LockExt;
+
 pub const HOTKEY_POLL: Duration = Duration::from_millis(15);
 
 pub type Mods = BTreeSet<&'static str>;
@@ -128,21 +130,21 @@ impl HotkeyPoller {
 
     pub fn add(&self, combo: &str, cb: impl Fn() + Send + Sync + 'static) -> Result<(), String> {
         let (mods, vk) = parse_combo(combo)?;
-        let mut g = self.inner.lock().unwrap();
+        let mut g = self.inner.lock_safe();
         g.0.push(Binding { combo: combo.to_string(), mods, vk, cb: Arc::new(cb) });
         g.1.insert(combo.to_string(), true); // touche déjà enfoncée à l'ajout : pas d'action
         Ok(())
     }
 
     pub fn clear(&self) {
-        let mut g = self.inner.lock().unwrap();
+        let mut g = self.inner.lock_safe();
         g.0.clear();
         g.1.clear();
     }
 
     pub fn poll_once(&self) {
-        let (fire, ) = {
-            let mut g = self.inner.lock().unwrap();
+        let (fire,) = {
+            let mut g = self.inner.lock_safe();
             if g.0.is_empty() {
                 return;
             }
@@ -167,7 +169,7 @@ impl HotkeyPoller {
         for (combo, cb) in fire {
             // une action en erreur ne coupe jamais les raccourcis
             if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| cb())).is_err() {
-                self.errors.lock().unwrap().push(format!("{combo} : erreur"));
+                self.errors.lock_safe().push(format!("{combo} : erreur"));
                 eprintln!("Raccourci {combo} : erreur");
             }
         }
@@ -202,18 +204,50 @@ impl ModifierTracker {
 
     pub fn event(&self, vk: u16, down: bool, t: Instant) {
         if Self::name(vk).is_some() {
-            self.last.lock().unwrap().insert(vk, (down, t));
+            self.last.lock_safe().insert(vk, (down, t));
         }
     }
 
     pub fn mods(&self, now: Instant) -> Mods {
         self.last
-            .lock()
-            .unwrap()
+            .lock_safe()
             .iter()
             .filter(|(_, (down, t))| *down && now.duration_since(*t) < Self::FRESH)
             .filter_map(|(vk, _)| Self::name(*vk))
             .collect()
+    }
+}
+
+/// Choix d'un nouveau raccourci en cours : les raccourcis globaux sont suspendus, mais
+/// jamais plus de [`CaptureState::MAX`] (fenêtre quittée sans appuyer sur une touche :
+/// F1 / F3 ne doivent pas rester coupés sans prévenir).
+#[derive(Default)]
+pub struct CaptureState {
+    since: Mutex<Option<Instant>>,
+}
+
+impl CaptureState {
+    pub const MAX: Duration = Duration::from_secs(20);
+
+    pub fn begin(&self, now: Instant) {
+        *self.since.lock_safe() = Some(now);
+    }
+
+    pub fn end(&self) {
+        *self.since.lock_safe() = None;
+    }
+
+    /// Capture en cours à l'instant `now` ? Passé le délai, elle est abandonnée.
+    pub fn active(&self, now: Instant) -> bool {
+        let mut since = self.since.lock_safe();
+        match *since {
+            Some(t) if now.saturating_duration_since(t) < Self::MAX => true,
+            Some(_) => {
+                *since = None;
+                false
+            }
+            None => false,
+        }
     }
 }
 
@@ -222,11 +256,25 @@ mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
+    #[test]
+    fn capture_suspends_hotkeys_for_a_limited_time() {
+        let c = CaptureState::default();
+        let t0 = Instant::now();
+        assert!(!c.active(t0));
+        c.begin(t0);
+        assert!(c.active(t0 + Duration::from_secs(1)));
+        c.end();
+        assert!(!c.active(t0 + Duration::from_secs(1)));
+        c.begin(t0);
+        assert!(!c.active(t0 + CaptureState::MAX), "abandonnée passé le délai");
+        assert!(!c.active(t0), "et le reste ensuite");
+    }
+
     #[derive(Default)]
     struct Fake(Mutex<BTreeSet<u16>>);
     impl KeyState for Fake {
         fn is_down(&self, vk: u16) -> bool {
-            self.0.lock().unwrap().contains(&vk)
+            self.0.lock_safe().contains(&vk)
         }
     }
 
@@ -254,13 +302,13 @@ mod tests {
         })
         .unwrap();
         p.poll_once();
-        st.0.lock().unwrap().extend([0x11, 0x72]);
+        st.0.lock_safe().extend([0x11, 0x72]);
         p.poll_once();
         p.poll_once(); // touche tenue : une seule action
         assert_eq!((f3.load(Ordering::SeqCst), cf3.load(Ordering::SeqCst)), (0, 1));
-        st.0.lock().unwrap().clear();
+        st.0.lock_safe().clear();
         p.poll_once();
-        st.0.lock().unwrap().insert(0x72);
+        st.0.lock_safe().insert(0x72);
         p.poll_once();
         assert_eq!((f3.load(Ordering::SeqCst), cf3.load(Ordering::SeqCst)), (1, 1));
     }

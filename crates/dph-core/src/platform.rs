@@ -37,6 +37,11 @@ pub trait Input: Send + Sync {
     fn monitors(&self) -> Vec<Region> {
         Vec::new()
     }
+    /// Une touche ou un clic a-t-il été refusé par le système depuis le dernier appel ?
+    /// (Windows bloque les entrées vers un programme lancé en administrateur.) Remet à zéro.
+    fn take_blocked(&self) -> bool {
+        false
+    }
 }
 
 /// Rien ne se passe (hors Windows, ou tests qui n'en ont pas besoin).
@@ -101,29 +106,28 @@ pub mod win {
     use windows::core::BOOL;
     use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
     use windows::Win32::Graphics::Gdi::{
-        BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, EnumDisplayMonitors, GetDC,
-        GetDIBits, GetMonitorInfoW, ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, CAPTUREBLT,
-        DIB_RGB_COLORS, HDC, HMONITOR, MONITORINFO, SRCCOPY,
+        BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, EnumDisplayMonitors, GetDC, GetDIBits, GetMonitorInfoW,
+        ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, CAPTUREBLT, DIB_RGB_COLORS, HDC, HMONITOR, MONITORINFO, SRCCOPY,
     };
     use windows::Win32::System::Threading::{
         OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
     };
     use windows::Win32::UI::HiDpi::{SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
     use windows::Win32::UI::Input::KeyboardAndMouse::{
-        GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYBD_EVENT_FLAGS,
-        KEYEVENTF_KEYUP, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_WHEEL, MOUSEINPUT, VIRTUAL_KEY,
-        VK_BACK, VK_CONTROL, VK_END, VK_RETURN,
+        GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP,
+        KEYEVENTF_UNICODE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_WHEEL, MOUSEINPUT, VIRTUAL_KEY, VK_BACK, VK_CONTROL,
+        VK_END, VK_RETURN,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        CallNextHookEx, DispatchMessageW, EnumWindows, GetCursorPos, GetForegroundWindow, GetMessageW,
-        GetSystemMetrics, GetWindowRect, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic,
-        IsWindowVisible, SetCursorPos, SetWindowsHookExW, TranslateMessage, KBDLLHOOKSTRUCT, MSG, SM_CXVIRTUALSCREEN,
-        SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, WH_KEYBOARD_LL, WM_KEYDOWN, WM_SYSKEYDOWN,
+        CallNextHookEx, DispatchMessageW, EnumWindows, GetCursorPos, GetForegroundWindow, GetMessageW, GetSystemMetrics, GetWindowRect,
+        GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetCursorPos, SetWindowsHookExW,
+        TranslateMessage, KBDLLHOOKSTRUCT, MSG, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+        WH_KEYBOARD_LL, WM_KEYDOWN, WM_SYSKEYDOWN,
     };
 
     use super::{Input, Key};
     use crate::error::{Error, Result};
-    use crate::hotkeys::{KeyState, Mods, ModifierTracker};
+    use crate::hotkeys::{KeyState, ModifierTracker, Mods};
     use crate::img::{Bgr, Point, Region};
     use crate::screen::Screen;
 
@@ -189,12 +193,23 @@ pub mod win {
     // ------------------------------------------------------------------ souris / clavier
 
     #[derive(Default)]
-    pub struct WinInput;
+    pub struct WinInput {
+        /// Une entrée a été refusée par Windows (voir [`Input::take_blocked`]).
+        blocked: std::sync::atomic::AtomicBool,
+    }
 
-    fn send(inputs: &[INPUT]) {
-        unsafe {
-            SendInput(inputs, std::mem::size_of::<INPUT>() as i32);
+    impl WinInput {
+        fn note(&self, sent: bool) {
+            if !sent {
+                self.blocked.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
         }
+    }
+
+    /// Vrai si Windows a bien pris TOUTES les entrées (faux : bloquées, ex. jeu en administrateur).
+    fn send(inputs: &[INPUT]) -> bool {
+        let n = unsafe { SendInput(inputs, std::mem::size_of::<INPUT>() as i32) };
+        n as usize == inputs.len()
     }
 
     fn mouse(flags: windows::Win32::UI::Input::KeyboardAndMouse::MOUSE_EVENT_FLAGS, data: i32) -> INPUT {
@@ -213,12 +228,22 @@ pub mod win {
         }
     }
 
-    fn tap(vk: VIRTUAL_KEY) {
-        send(&[key(vk, false), key(vk, true)]);
+    fn tap(vk: VIRTUAL_KEY) -> bool {
+        send(&[key(vk, false), key(vk, true)])
     }
 
-    fn ctrl_tap(vk: VIRTUAL_KEY) {
-        send(&[key(VK_CONTROL, false), key(vk, false), key(vk, true), key(VK_CONTROL, true)]);
+    /// Caractère tapé tel quel (KEYEVENTF_UNICODE) : ne dépend pas de la disposition du clavier
+    /// (en AZERTY, la touche « 1 » sans Maj donne « & »).
+    fn unicode(c: char, up: bool) -> INPUT {
+        let flags = if up { KEYEVENTF_UNICODE | KEYEVENTF_KEYUP } else { KEYEVENTF_UNICODE };
+        INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VIRTUAL_KEY(0), wScan: c as u16, dwFlags: flags, ..Default::default() } },
+        }
+    }
+
+    fn ctrl_tap(vk: VIRTUAL_KEY) -> bool {
+        send(&[key(VK_CONTROL, false), key(vk, false), key(vk, true), key(VK_CONTROL, true)])
     }
 
     /// Pause après chaque clic / mouvement (pyautogui.PAUSE de la version Python).
@@ -244,28 +269,29 @@ pub mod win {
             unsafe {
                 let _ = SetCursorPos(p.0, p.1);
             }
-            send(&[mouse(MOUSEEVENTF_LEFTDOWN, 0), mouse(MOUSEEVENTF_LEFTUP, 0)]);
+            self.note(send(&[mouse(MOUSEEVENTF_LEFTDOWN, 0), mouse(MOUSEEVENTF_LEFTUP, 0)]));
             std::thread::sleep(CLICK_PAUSE);
         }
 
         fn scroll_down(&self, notches: i32) {
-            send(&[mouse(MOUSEEVENTF_WHEEL, -120 * notches.abs())]);
+            self.note(send(&[mouse(MOUSEEVENTF_WHEEL, -120 * notches.abs())]));
             std::thread::sleep(CLICK_PAUSE);
         }
 
         fn press(&self, k: Key) {
-            match k {
+            let sent = match k {
                 Key::Enter => tap(VK_RETURN),
                 Key::End => tap(VK_END),
                 Key::Backspace => tap(VK_BACK),
                 Key::CtrlA => ctrl_tap(VIRTUAL_KEY(b'A' as u16)),
                 Key::CtrlV => ctrl_tap(VIRTUAL_KEY(b'V' as u16)),
-                Key::Char(c) => {
-                    if let Some(vk) = crate::hotkeys::key_vk(&c.to_string()) {
-                        tap(VIRTUAL_KEY(vk));
-                    }
-                }
-            }
+                Key::Char(c) => send(&[unicode(c, false), unicode(c, true)]),
+            };
+            self.note(sent);
+        }
+
+        fn take_blocked(&self) -> bool {
+            self.blocked.swap(false, std::sync::atomic::Ordering::Relaxed)
         }
 
         fn clipboard_get(&self) -> Option<String> {

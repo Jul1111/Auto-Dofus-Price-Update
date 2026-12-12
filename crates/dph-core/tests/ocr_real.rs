@@ -13,7 +13,7 @@ use dph_core::screen::ImageScreen;
 use dph_core::tesseract::{ocr_args, Tesseract};
 
 fn fixture(name: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures").join(name)
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name)
 }
 
 fn tesseract() -> Option<Tesseract> {
@@ -184,14 +184,38 @@ struct Panel {
 }
 
 const PANELS: [Panel; 4] = [
-    Panel { name: "hdv_mesventes.png", regions: [[30, 462, 180, 128], [16, 229, 90, 22], [14, 331, 60, 20], [16, 172, 125, 22]],
-            table: &[(1, 760), (10, 6999), (100, 83199), (1000, 844000)], qty: 1, avg: 1189, mine: 774 },
-    Panel { name: "hdv_mesventes_celeste.png", regions: [[16, 466, 215, 138], [20, 238, 110, 24], [18, 342, 60, 20], [20, 182, 130, 26]],
-            table: &[(1, 149), (10, 1499), (100, 22294)], qty: 10, avg: 282, mine: 1662 },
-    Panel { name: "hdv_mesventes_cuir.png", regions: [[38, 466, 215, 138], [42, 238, 90, 24], [40, 342, 60, 20], [40, 180, 130, 26]],
-            table: &[(1, 49), (10, 738), (100, 8989), (1000, 89999)], qty: 1, avg: 81, mine: 49 },
-    Panel { name: "hdv_mesventes_cuivre.png", regions: [[32, 475, 216, 138], [42, 243, 108, 23], [36, 342, 60, 22], [40, 169, 667, 513]],
-            table: &[(1, 76), (10, 629), (100, 4367), (1000, 43677)], qty: 1, avg: 51, mine: 76 },
+    Panel {
+        name: "hdv_mesventes.png",
+        regions: [[30, 462, 180, 128], [16, 229, 90, 22], [14, 331, 60, 20], [16, 172, 125, 22]],
+        table: &[(1, 760), (10, 6999), (100, 83199), (1000, 844000)],
+        qty: 1,
+        avg: 1189,
+        mine: 774,
+    },
+    Panel {
+        name: "hdv_mesventes_celeste.png",
+        regions: [[16, 466, 215, 138], [20, 238, 110, 24], [18, 342, 60, 20], [20, 182, 130, 26]],
+        table: &[(1, 149), (10, 1499), (100, 22294)],
+        qty: 10,
+        avg: 282,
+        mine: 1662,
+    },
+    Panel {
+        name: "hdv_mesventes_cuir.png",
+        regions: [[38, 466, 215, 138], [42, 238, 90, 24], [40, 342, 60, 20], [40, 180, 130, 26]],
+        table: &[(1, 49), (10, 738), (100, 8989), (1000, 89999)],
+        qty: 1,
+        avg: 81,
+        mine: 49,
+    },
+    Panel {
+        name: "hdv_mesventes_cuivre.png",
+        regions: [[32, 475, 216, 138], [42, 243, 108, 23], [36, 342, 60, 22], [40, 169, 667, 513]],
+        table: &[(1, 76), (10, 629), (100, 4367), (1000, 43677)],
+        qty: 1,
+        avg: 51,
+        mine: 76,
+    },
 ];
 
 /// Plusieurs captures lues avec le MÊME lecteur de chiffres (comme l'outil).
@@ -249,6 +273,7 @@ fn fast_digits_learn_then_read() {
 }
 
 #[test]
+#[allow(clippy::needless_range_loop)] // held_out sert aussi à comparer les indices
 fn fast_digits_never_wrong_on_unseen_panel() {
     let Some(t) = tesseract() else { return };
     for held_out in 0..PANELS.len() {

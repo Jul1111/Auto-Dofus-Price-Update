@@ -14,7 +14,7 @@ use dph_core::screen::ImageScreen;
 use dph_core::tesseract::Tesseract;
 
 fn fixture(name: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures").join(name)
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name)
 }
 
 fn tesseract() -> Option<Tesseract> {
@@ -37,22 +37,45 @@ struct Panel {
 }
 
 const PANELS: [Panel; 4] = [
-    Panel { name: "hdv_mesventes.png", regions: [[30, 462, 180, 128], [16, 229, 90, 22], [14, 331, 60, 20], [16, 172, 125, 22]],
-            table: &[(1, 760), (10, 6999), (100, 83199), (1000, 844000)], qty: 1, avg: 1189, mine: 774 },
-    Panel { name: "hdv_mesventes_celeste.png", regions: [[16, 466, 215, 138], [20, 238, 110, 24], [18, 342, 60, 20], [20, 182, 130, 26]],
-            table: &[(1, 149), (10, 1499), (100, 22294)], qty: 10, avg: 282, mine: 1662 },
-    Panel { name: "hdv_mesventes_cuir.png", regions: [[38, 466, 215, 138], [42, 238, 90, 24], [40, 342, 60, 20], [40, 180, 130, 26]],
-            table: &[(1, 49), (10, 738), (100, 8989), (1000, 89999)], qty: 1, avg: 81, mine: 49 },
-    Panel { name: "hdv_mesventes_cuivre.png", regions: [[32, 475, 216, 138], [42, 243, 108, 23], [36, 342, 60, 22], [40, 169, 667, 513]],
-            table: &[(1, 76), (10, 629), (100, 4367), (1000, 43677)], qty: 1, avg: 51, mine: 76 },
+    Panel {
+        name: "hdv_mesventes.png",
+        regions: [[30, 462, 180, 128], [16, 229, 90, 22], [14, 331, 60, 20], [16, 172, 125, 22]],
+        table: &[(1, 760), (10, 6999), (100, 83199), (1000, 844000)],
+        qty: 1,
+        avg: 1189,
+        mine: 774,
+    },
+    Panel {
+        name: "hdv_mesventes_celeste.png",
+        regions: [[16, 466, 215, 138], [20, 238, 110, 24], [18, 342, 60, 20], [20, 182, 130, 26]],
+        table: &[(1, 149), (10, 1499), (100, 22294)],
+        qty: 10,
+        avg: 282,
+        mine: 1662,
+    },
+    Panel {
+        name: "hdv_mesventes_cuir.png",
+        regions: [[38, 466, 215, 138], [42, 238, 90, 24], [40, 342, 60, 20], [40, 180, 130, 26]],
+        table: &[(1, 49), (10, 738), (100, 8989), (1000, 89999)],
+        qty: 1,
+        avg: 81,
+        mine: 49,
+    },
+    Panel {
+        name: "hdv_mesventes_cuivre.png",
+        regions: [[32, 475, 216, 138], [42, 243, 108, 23], [36, 342, 60, 22], [40, 169, 667, 513]],
+        table: &[(1, 76), (10, 629), (100, 4367), (1000, 43677)],
+        qty: 1,
+        avg: 51,
+        mine: 76,
+    },
 ];
 
 // --- Dégradations (sur chaque canal BGR)
 
 fn per_channel(img: &Bgr, f: impl Fn(&Gray) -> Gray) -> Bgr {
-    let chans: Vec<Gray> = (0..3)
-        .map(|c| f(&Gray { w: img.w, h: img.h, data: img.data.iter().skip(c).step_by(3).copied().collect() }))
-        .collect();
+    let chans: Vec<Gray> =
+        (0..3).map(|c| f(&Gray { w: img.w, h: img.h, data: img.data.iter().skip(c).step_by(3).copied().collect() })).collect();
     let (w, h) = (chans[0].w, chans[0].h);
     let mut out = Bgr::new(w, h);
     for i in 0..w * h {
@@ -124,7 +147,14 @@ fn read(t: &Tesseract, reader: Option<DigitReader>, img: Bgr, p: &Panel, k: f64,
         *o.digits.lock().unwrap() = r;
     }
     let r = |i: usize| Some(scale_region(&p.regions[i], k));
-    let cfg = Config { table_region: r(0), qty_region: r(1), avg_region: r(2), mine_region: r(3), fast_digits: !tesseract_only, ..Default::default() };
+    let cfg = Config {
+        table_region: r(0),
+        qty_region: r(1),
+        avg_region: r(2),
+        mine_region: r(3),
+        fast_digits: !tesseract_only,
+        ..Default::default()
+    };
     let sr = o.read_screen(&cfg, None, true, tesseract_only).unwrap();
     let first = match &sr.mine_r {
         Some(m) if m.value.is_some() && m.confidence >= MINE_SURE => m.clone(),
@@ -170,7 +200,9 @@ fn run(t: &Tesseract, fast: bool) {
             quick += (o.sr.engine == OcrEngine::Digits) as usize;
             match verdict(&got(&o), &expected(p)) {
                 Ok(all) => full += all as usize,
-                Err(()) => fails.push(format!("{} / {} ({:?}) : lu {:?}, attendu {:?}", c.label, p.name, o.sr.engine, got(&o), expected(p))),
+                Err(()) => {
+                    fails.push(format!("{} / {} ({:?}) : lu {:?}, attendu {:?}", c.label, p.name, o.sr.engine, got(&o), expected(p)))
+                }
             }
         }
     }
@@ -192,4 +224,3 @@ fn base_digits_never_wrong_on_degraded_captures() {
     let Some(t) = tesseract() else { return };
     run(&t, true);
 }
-

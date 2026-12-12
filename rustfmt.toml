@@ -1,0 +1,3 @@
+# Lignes longues comme le reste du code (140) ; structures courtes gardées sur une ligne.
+max_width = 140
+use_small_heuristics = "Max"

@@ -14,6 +14,7 @@ use crate::error::Result;
 use crate::img::{self, components, dilate3, median_u8, otsu_threshold, resize_cubic, Bgr, Gray, Region};
 use crate::pricing::Prices;
 use crate::screen::Screen;
+use crate::sync::LockExt;
 use crate::tesseract::{count_args, ocr_args, OcrData, Tesseract};
 
 pub const BORDER: usize = 10;
@@ -227,9 +228,7 @@ pub fn parse_table(data: &OcrData, bounds: (usize, usize), inner_width: usize, s
     }
     let mut parsed: Vec<(i32, Option<i64>, Reading)> = Vec::new();
     for (_, mut ws) in rows {
-        ws.sort_by(|a, b| {
-            (a.left, &a.digits).cmp(&(b.left, &b.digits)).then(a.conf.partial_cmp(&b.conf).unwrap())
-        });
+        ws.sort_by(|a, b| (a.left, &a.digits).cmp(&(b.left, &b.digits)).then(a.conf.partial_cmp(&b.conf).unwrap()));
         let price_w: Vec<&W> = ws.iter().filter(|w| !w.is_lot).collect();
         if price_w.is_empty() {
             continue;
@@ -392,7 +391,9 @@ pub fn find_field(src: &Bgr) -> Option<Bgr> {
         let (blobs, _) = components(&dark, src.w, src.h, false);
         let best = blobs
             .iter()
-            .filter(|b| (60..=400).contains(&b.w) && (12..=60).contains(&b.h) && b.w >= 3 * b.h && b.area as f64 >= 0.6 * (b.w * b.h) as f64)
+            .filter(|b| {
+                (60..=400).contains(&b.w) && (12..=60).contains(&b.h) && b.w >= 3 * b.h && b.area as f64 >= 0.6 * (b.w * b.h) as f64
+            })
             .fold(None::<&img::Blob>, |acc, b| match acc {
                 Some(a) if a.area >= b.area => Some(a),
                 _ => Some(b),
@@ -407,7 +408,7 @@ pub fn find_field(src: &Bgr) -> Option<Bgr> {
 /// Champ « Prix du lot » binarisé (texte souvent SÉLECTIONNÉ : fond bleu).
 pub fn preprocess_field(src: &Bgr, scale: usize) -> Option<Gray> {
     let f = find_field(src)?;
-    let hl: Vec<bool> = f.data.chunks_exact(3).map(|p| p[0] > 110 && p[0] as i32 > p[2] as i32 + 40).collect();
+    let hl: Vec<bool> = f.data.as_chunks::<3>().0.iter().map(|p| p[0] > 110 && p[0] as i32 > p[2] as i32 + 40).collect();
     if hl.iter().filter(|&&b| b).count() < 20 {
         return Some(drop_caret(&preprocess(&f, (scale / 2).max(2))));
     }
@@ -441,7 +442,7 @@ fn pad_with_highlight(sub: &Bgr, hl: &[bool], fw: usize, b: &img::Blob) -> Bgr {
     let med: Vec<u8> = col.iter().map(|v| median_u8(v.iter()).unwrap_or(0)).collect();
     let pad = (sub.h / 4).max(2);
     let mut out = Bgr::new(sub.w + 2 * pad, sub.h + 2 * pad);
-    for p in out.data.chunks_exact_mut(3) {
+    for p in out.data.as_chunks_mut::<3>().0 {
         p.copy_from_slice(&med);
     }
     for y in 0..sub.h {
@@ -466,9 +467,8 @@ pub fn drop_caret(th: &Gray) -> Gray {
     }
     let (top, bot) = (band[0], *band.last().unwrap());
     let col_any = |y0: usize, y1: usize, x: usize| (y0..y1.min(h)).any(|y| ink[y * w + x]);
-    let cand: Vec<usize> = (0..w)
-        .filter(|&x| col_any(0, top.saturating_sub(1), x) && col_any(bot + 2, h, x) && col_any(top, bot + 1, x))
-        .collect();
+    let cand: Vec<usize> =
+        (0..w).filter(|&x| col_any(0, top.saturating_sub(1), x) && col_any(bot + 2, h, x) && col_any(top, bot + 1, x)).collect();
     let mut out = th.clone();
     let mut runs: Vec<(usize, usize)> = Vec::new();
     for &c in &cand {
@@ -510,8 +510,8 @@ pub fn field_gray_image(src: &Bgr, scale: usize) -> Option<Gray> {
     let (_, th) = inv.otsu();
     let dropped = drop_caret(&th);
     let caret: Vec<bool> = (0..th.w).map(|x| (0..th.h).any(|y| dropped.at(x, y) != th.at(x, y))).collect();
-    for x in 0..inv.w {
-        if caret[x] {
+    for (x, &c) in caret.iter().enumerate() {
+        if c {
             for y in 0..inv.h {
                 inv.set(x, y, 255);
             }
@@ -538,7 +538,7 @@ pub fn surer(a: Option<&Reading>, b: Option<&Reading>) -> Reading {
     let mut best: Option<&Reading> = None;
     for r in [a, b].into_iter().flatten() {
         let key = |r: &Reading| (r.value.is_some(), r.confidence);
-        if best.map_or(true, |x| key(r).partial_cmp(&key(x)) == Some(std::cmp::Ordering::Greater)) {
+        if best.is_none_or(|x| key(r).partial_cmp(&key(x)) == Some(std::cmp::Ordering::Greater)) {
             best = Some(r);
         }
     }
@@ -582,7 +582,7 @@ impl Ocr {
 
     /// Lecture rapide possible dès le premier lancement (modèles de chiffres fournis).
     pub fn with_base_digits(self) -> Self {
-        self.digits.lock().unwrap().load_base();
+        self.digits.lock_safe().load_base();
         self
     }
 
@@ -591,32 +591,26 @@ impl Ocr {
     }
 
     fn tess(&self) -> Result<&Tesseract> {
-        self.tesseract
-            .as_ref()
-            .ok_or_else(|| crate::Error::Tesseract("Tesseract introuvable : installer la version 5 ou plus".into()))
+        self.tesseract.as_ref().ok_or_else(|| crate::Error::Tesseract("Tesseract introuvable : installer la version 5 ou plus".into()))
     }
 
     pub fn stats(&self, e: OcrEngine) -> usize {
-        self.engine_stats.lock().unwrap().get(&e).copied().unwrap_or(0)
+        self.engine_stats.lock_safe().get(&e).copied().unwrap_or(0)
     }
 
     /// Lecture rapide si les chiffres sont appris et tous reconnus avec certitude ; sinon
     /// Tesseract (qui sert aussi à apprendre). Contrôle croisé régulier.
     fn ocr(&self, comp: &Gray, bounds: &[(usize, usize)], cfg: &Config, force_tesseract: bool) -> Result<(OcrData, OcrEngine)> {
-        let fast = if cfg.fast_digits && !force_tesseract {
-            self.digits.lock().unwrap().read_data(comp, Some(bounds))
-        } else {
-            None
-        };
+        let fast = if cfg.fast_digits && !force_tesseract { self.digits.lock_safe().read_data(comp, Some(bounds)) } else { None };
         if let Some(f) = &fast {
             let n = self.fast_count.fetch_add(1, Ordering::Relaxed) + 1;
-            if n % CROSS_CHECK_EVERY != 0 {
+            if !n.is_multiple_of(CROSS_CHECK_EVERY) {
                 return Ok((f.clone(), OcrEngine::Digits));
             }
         }
         let data = self.tess()?.image_to_data(comp, &ocr_args())?;
         if cfg.fast_digits {
-            let mut dr = self.digits.lock().unwrap();
+            let mut dr = self.digits.lock_safe();
             if let Some(f) = &fast {
                 if digits_disagree(f, &data, bounds) {
                     eprintln!("[Chiffres] Contrôle : désaccord avec Tesseract, modèles réinitialisés.");
@@ -662,7 +656,7 @@ impl Ocr {
             res = parse_screen(&data, &bounds, inner_w, cfg, regions.len(), has_mine);
         }
         res.engine = engine;
-        *self.engine_stats.lock().unwrap().entry(engine).or_default() += 1;
+        *self.engine_stats.lock_safe().entry(engine).or_default() += 1;
         Ok(res)
     }
 
@@ -690,7 +684,7 @@ impl Ocr {
         let Some(img) = self.mine_field_image(cfg, scale)? else { return Ok(Reading::none()) };
         let band = (0, img.h);
         if cfg.fast_digits && !tesseract_only {
-            if let Some(fast) = self.digits.lock().unwrap().read_data(&img, Some(&[band])) {
+            if let Some(fast) = self.digits.lock_safe().read_data(&img, Some(&[band])) {
                 let r = parse_number(&fast, band);
                 if r.value.is_some() {
                     return Ok(r);
@@ -741,7 +735,7 @@ impl Ocr {
         std::thread::sleep(secs(0.04));
         while !regions.is_empty() && Instant::now() < end {
             for (r, b) in regions.iter().zip(befores) {
-                if self.grab(*r).map_or(false, |img| &img != b) {
+                if self.grab(*r).is_ok_and(|img| &img != b) {
                     std::thread::sleep(secs(settle));
                     return true;
                 }
@@ -763,7 +757,7 @@ impl Ocr {
         };
         let end = Instant::now() + secs((timeout - min_wait).max(0.0));
         while Instant::now() < end {
-            if self.grab(r).map_or(false, |img| &img != b) {
+            if self.grab(r).is_ok_and(|img| &img != b) {
                 std::thread::sleep(secs(0.03));
                 return;
             }
@@ -820,9 +814,12 @@ mod tests {
     fn table_rows_and_deduced_lot() {
         // inner width 200, split 0.45 : lot à gauche (x < 100)
         let data = vec![
-            w("1", 20, 10, 1, 95.0), w("35", 150, 10, 1, 96.0),
+            w("1", 20, 10, 1, 95.0),
+            w("35", 150, 10, 1, 96.0),
             w("184", 150, 40, 2, 92.0), // lot illisible : déduit = 10
-            w("100", 20, 70, 3, 95.0), w("1", 140, 70, 3, 90.0), w("789", 160, 70, 3, 91.0),
+            w("100", 20, 70, 3, 95.0),
+            w("1", 140, 70, 3, 90.0),
+            w("789", 160, 70, 3, 91.0),
         ];
         let t = parse_table(&data, (0, 200), 200, 0.45, &[1, 10, 100, 1000]);
         assert_eq!(t[&1].value, Some(35));

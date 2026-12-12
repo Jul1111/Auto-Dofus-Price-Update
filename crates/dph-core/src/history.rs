@@ -6,10 +6,22 @@ use std::sync::Mutex;
 
 use crate::config::Config;
 use crate::ocr::Reading;
+use crate::sync::LockExt;
 
 pub const HISTORY_HEADER: [&str; 13] = [
-    "ts", "datetime", "action", "lot", "selected_qty", "read_price", "confidence", "new_price", "status", "mode", "value",
-    "rounding", "item",
+    "ts",
+    "datetime",
+    "action",
+    "lot",
+    "selected_qty",
+    "read_price",
+    "confidence",
+    "new_price",
+    "status",
+    "mode",
+    "value",
+    "rounding",
+    "item",
 ];
 
 static LOCK: Mutex<()> = Mutex::new(());
@@ -24,7 +36,16 @@ fn py_float(v: f64) -> String {
 
 /// Une ligne d'historique (colonne « item » laissée vide : gardée pour la compatibilité).
 #[allow(clippy::too_many_arguments)]
-pub fn log_history(path: &Path, action: &str, lot: Option<i64>, selected: Option<i64>, reading: Option<&Reading>, new_price: Option<i64>, status: &str, cfg: &Config) {
+pub fn log_history(
+    path: &Path,
+    action: &str,
+    lot: Option<i64>,
+    selected: Option<i64>,
+    reading: Option<&Reading>,
+    new_price: Option<i64>,
+    status: &str,
+    cfg: &Config,
+) {
     let now = chrono::Local::now();
     let opt = |v: Option<i64>| v.filter(|&v| v != 0).map(|v| v.to_string()).unwrap_or_default();
     let row = vec![
@@ -48,7 +69,7 @@ pub fn log_history(path: &Path, action: &str, lot: Option<i64>, selected: Option
 }
 
 fn write_row(path: &Path, row: &[String]) -> std::io::Result<()> {
-    let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _g = LOCK.lock_safe();
     if path.exists() {
         let mut rd = csv::ReaderBuilder::new().has_headers(false).flexible(true).from_path(path)?;
         let header: Option<Vec<String>> = rd.records().next().and_then(|r| r.ok()).map(|r| r.iter().map(String::from).collect());
@@ -86,9 +107,76 @@ fn write_row(path: &Path, row: &[String]) -> std::io::Result<()> {
     w.flush()
 }
 
+/// Chiffres de l'accueil, d'après l'historique.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DayStats {
+    /// Prix collés ou mis en vente par l'outil (pas les simples copies, ni les saisies refusées).
+    pub sold: i64,
+    /// Ventes remises sous le moins cher (modification confirmée).
+    pub relisted: i64,
+    /// Total des prix de `sold`.
+    pub kamas: i64,
+}
+
+/// Statistiques des lignes de l'historique datées de `since` (horodatage Unix) ou après.
+pub fn day_stats(path: &Path, since: f64) -> DayStats {
+    let mut s = DayStats::default();
+    let Ok(mut rd) = csv::ReaderBuilder::new().flexible(true).from_path(path) else { return s };
+    let h: Vec<String> = rd.headers().map(|h| h.iter().map(String::from).collect()).unwrap_or_default();
+    let col = |n: &str| h.iter().position(|c| c == n);
+    let (ts, action, price, status) = (col("ts"), col("action"), col("new_price"), col("status"));
+    for r in rd.records().flatten() {
+        let get = |i: Option<usize>| i.and_then(|i| r.get(i)).unwrap_or("");
+        if get(ts).parse::<f64>().unwrap_or(0.0) < since {
+            continue;
+        }
+        match get(action) {
+            // « copy » : prix seulement copié ; « PAS validé » : relecture du champ fausse.
+            "sell" if !get(status).contains("PAS validé") => {
+                s.sold += 1;
+                s.kamas += get(price).parse::<f64>().unwrap_or(0.0) as i64;
+            }
+            "relist" if !["not_validated", "unconfirmed"].contains(&get(status)) => s.relisted += 1,
+            _ => {}
+        }
+    }
+    s
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn day_stats_skip_copies_refusals_and_older_rows() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("h.csv");
+        let rows = [
+            "50,d,sell,1,1,35,95,34,saisi + mis en vente,fixed,1.0,none,",
+            "100,d,sell,1,1,35,95,34,saisi + mis en vente,fixed,1.0,none,",
+            "100,d,sell,1,1,35,95,20,sell_all,fixed,1.0,none,",
+            "100,d,copy,1,1,35,95,34,copié,fixed,1.0,none,",
+            "100,d,sell,1,1,35,95,34,\"saisi, PAS validé (champ lu : 3 au lieu de 34)\",fixed,1.0,none,",
+            "100,d,relist,1,1,35,95,34,modified,fixed,1.0,none,",
+            "100,d,relist,1,1,35,95,34,unconfirmed,fixed,1.0,none,",
+        ];
+        std::fs::write(
+            &p,
+            format!(
+                "{}
+{}
+",
+                HISTORY_HEADER.join(","),
+                rows.join(
+                    "
+"
+                )
+            ),
+        )
+        .unwrap();
+        assert_eq!(day_stats(&p, 100.0), DayStats { sold: 2, relisted: 1, kamas: 54 });
+        assert_eq!(day_stats(&dir.path().join("absent.csv"), 0.0), DayStats::default());
+    }
 
     #[test]
     fn writes_and_upgrades_old_format() {

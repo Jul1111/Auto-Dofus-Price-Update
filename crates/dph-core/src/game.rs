@@ -9,6 +9,7 @@ use crate::error::{Error, Result};
 use crate::img::{gaussian_blur, half_area, resize_area, Bgr, Gray, Point, Region, TemplateMatcher};
 use crate::ocr::{mine_regions, secs, Ocr};
 use crate::platform::{Input, Key};
+use crate::sync::LockExt;
 
 // --------------------------------------------------------------------------------------------
 // Fenêtre du jeu, profils par personnage (fonctions pures)
@@ -83,6 +84,30 @@ pub fn is_game_window(title: &str, exe: &str, cfg: &Config) -> bool {
         || (!cfg.window_title.is_empty() && title.to_lowercase().contains(&cfg.window_title.to_lowercase()))
 }
 
+/// Ce que [`Game::input_price`] a fait.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Entry {
+    /// « copié », « saisi », « saisi + mis en vente », « saisi, PAS validé (…) »…
+    pub text: String,
+    /// Le prix est dans le presse-papier.
+    pub copied: bool,
+    /// Mis en vente par l'outil (validé).
+    pub listed: bool,
+    /// Relecture du champ fausse : PAS validé.
+    pub refused: bool,
+}
+
+impl Entry {
+    /// Fin du message « SUSPECT » : le prix a-t-il bien été copié ?
+    pub fn copy_note(&self) -> &'static str {
+        if self.copied {
+            "Copié seulement."
+        } else {
+            "Rien copié (presse-papier inaccessible)."
+        }
+    }
+}
+
 /// Saisie et lecture du jeu : écran (via l'OCR) + souris / clavier / presse-papier.
 pub struct Game {
     pub ocr: Arc<Ocr>,
@@ -151,7 +176,7 @@ impl Game {
 
     /// Annule la restauration en attente ; mémorise le presse-papier de l'utilisateur.
     fn take_clipboard(&self, restore: bool) {
-        let mut c = self.clip.lock().unwrap();
+        let mut c = self.clip.lock_safe();
         if c.pending != 0 {
             c.pending = 0; // restauration en attente : garder l'ancien texte
         } else if restore {
@@ -160,7 +185,7 @@ impl Game {
     }
 
     fn schedule_restore(&self, delay: f64) {
-        let mut c = self.clip.lock().unwrap();
+        let mut c = self.clip.lock_safe();
         if c.saved.is_none() {
             return;
         }
@@ -171,7 +196,7 @@ impl Game {
         let (clip, input) = (self.clip.clone(), self.input.clone());
         std::thread::spawn(move || {
             sleep(secs(delay));
-            let mut c = clip.lock().unwrap();
+            let mut c = clip.lock_safe();
             if c.pending == id {
                 if let Some(t) = c.saved.take() {
                     input.clipboard_set(&t);
@@ -200,12 +225,13 @@ impl Game {
 
     /// `paste=false` : copie seulement le prix. `paste=true` : clic sur « Prix du lot »
     /// (option) -> vidage -> saisie -> (mise en vente).
-    pub fn input_price(&self, value: i64, cfg: &Config, paste: bool, validate: bool) -> Result<String> {
+    pub fn input_price(&self, value: i64, cfg: &Config, paste: bool, validate: bool) -> Result<Entry> {
         let text = value.to_string();
         if !paste {
             self.take_clipboard(false);
-            self.set_clipboard(&text);
-            return Ok("copié".into());
+            let copied = self.set_clipboard(&text);
+            let note = if copied { "copié" } else { "presse-papier inaccessible : rien copié" };
+            return Ok(Entry { text: note.into(), copied, ..Entry::default() });
         }
         let use_clip = cfg.input_method == "paste";
         if use_clip {
@@ -215,6 +241,7 @@ impl Game {
                 return Err(Error::Other("presse-papier inaccessible : rien n'a été collé".into()));
             }
         }
+        self.input.take_blocked(); // repart de zéro
         let mut restore_mouse = None;
         if let (true, Some(pf)) = (cfg.click_field, point(&cfg.price_field)) {
             restore_mouse = Some(self.input.mouse_position());
@@ -240,14 +267,27 @@ impl Game {
                 sleep(secs(0.01));
             }
         }
-        let mut done = "saisi".to_string();
+        if self.input.take_blocked() {
+            // Windows refuse d'envoyer clics et touches à une fenêtre lancée en administrateur.
+            if let Some(m) = restore_mouse {
+                self.input.move_to(m);
+            }
+            if use_clip {
+                self.schedule_restore(0.0);
+            }
+            return Err(Error::Other(
+                "Windows a bloqué la saisie (Dofus lancé en administrateur ? lancer l'outil en administrateur aussi)".into(),
+            ));
+        }
+        let mut entry = Entry { text: "saisi".into(), copied: use_clip, ..Entry::default() };
         let mut validate = validate;
         if validate && self.can_verify(cfg) {
             sleep(secs(0.06));
             let (ok, got) = self.field_check(cfg, value, FIELD_TRIES)?;
             if !ok {
                 validate = false; // mauvais collage : on ne vend PAS
-                done = format!("saisi, PAS validé (champ lu : {} au lieu de {value})", got.map_or("?".into(), |g| g.to_string()));
+                entry.refused = true;
+                entry.text = format!("saisi, PAS validé (champ lu : {} au lieu de {value})", got.map_or("?".into(), |g| g.to_string()));
             }
         }
         if validate {
@@ -259,7 +299,8 @@ impl Game {
                 }
                 _ => self.input.press(Key::Enter),
             }
-            done = "saisi + mis en vente".into();
+            entry.listed = true;
+            entry.text = "saisi + mis en vente".into();
         }
         if let Some(m) = restore_mouse {
             self.input.move_to(m);
@@ -267,7 +308,7 @@ impl Game {
         if use_clip {
             self.schedule_restore(1.0); // laisser le jeu lire le presse-papier
         }
-        Ok(done)
+        Ok(entry)
     }
 
     /// Le champ « Prix du lot » affiche-t-il bien `expected` ? Relu sur ~0,5 s (le curseur
@@ -288,7 +329,7 @@ impl Game {
             if second.value == Some(expected) && second.confidence >= 80.0 {
                 eprintln!("[Champ] Lecture rapide {got:?} corrigée par Tesseract : {expected}.");
                 if let Some(img) = self.ocr.mine_field_image(cfg, 4)? {
-                    let n = self.ocr.digits.lock().unwrap().correct(&img, &expected.to_string());
+                    let n = self.ocr.digits.lock_safe().correct(&img, &expected.to_string());
                     if n > 0 {
                         eprintln!("[Chiffres] {n} modèle(s) faux retiré(s) (ils faisaient lire {got:?}).");
                     }
@@ -390,7 +431,7 @@ impl Game {
         let small = gaussian_blur(&half_area(&img.to_gray()), 1.0);
         let matcher = TemplateMatcher::new(&small);
         let hint = if cfg.relist_step > 0 { cfg.relist_step as f64 / MODEL_ROW_STEP } else { 1.0 };
-        let mut scales: Vec<f64> = self.confirm_scale.lock().unwrap().iter().copied().collect();
+        let mut scales: Vec<f64> = self.confirm_scale.lock_safe().iter().copied().collect();
         scales.extend([1.0, 0.95, 1.05, 0.9, 1.1].iter().map(|f| hint * f));
         for sc in scales {
             let (w, h) = crate::img::scaled_size(base.w, base.h, sc / 2.0);
@@ -400,7 +441,7 @@ impl Game {
             }
             let (score, (x, y)) = matcher.best(&t);
             if score >= CONFIRM_MIN {
-                *self.confirm_scale.lock().unwrap() = Some(sc);
+                *self.confirm_scale.lock_safe() = Some(sc);
                 return Some((origin.0 + 2 * x as i32, origin.1 + 2 * y as i32));
             }
         }
@@ -445,8 +486,7 @@ impl Game {
 /// Ligne des boutons (image de 7 px de haut) -> "relist" | "sell" | `None`.
 pub fn detect_panel_in(img: &Bgr) -> Option<&'static str> {
     let g = img.to_gray();
-    let line: Vec<f64> =
-        (0..g.w).map(|x| (0..g.h).map(|y| g.at(x, y) as f64).sum::<f64>() / g.h as f64).collect();
+    let line: Vec<f64> = (0..g.w).map(|x| (0..g.h).map(|y| g.at(x, y) as f64).sum::<f64>() / g.h as f64).collect();
     let mean = line.iter().sum::<f64>() / line.len() as f64;
     if mean < 48.0 {
         return None; // tout sombre : panneau vide
@@ -490,7 +530,7 @@ pub fn find_scrollbar(g: &Gray, min_len: usize, expect_x: Option<usize>, min_tra
             match (b, start) {
                 (true, None) => start = Some(y),
                 (false, Some(s)) => {
-                    if best.map_or(true, |(a, e)| (y - 1 - s) > (e - a)) {
+                    if best.is_none_or(|(a, e)| (y - 1 - s) > (e - a)) {
                         best = Some((s, y - 1));
                     }
                     start = None;

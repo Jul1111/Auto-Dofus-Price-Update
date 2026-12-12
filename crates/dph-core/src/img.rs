@@ -65,7 +65,7 @@ impl Bgr {
 
     pub fn from_rgb(w: usize, h: usize, rgb: &[u8]) -> Self {
         let mut data = Vec::with_capacity(w * h * 3);
-        for p in rgb.chunks_exact(3) {
+        for p in rgb.as_chunks::<3>().0 {
             data.extend_from_slice(&[p[2], p[1], p[0]]);
         }
         Self { w, h, data }
@@ -74,7 +74,7 @@ impl Bgr {
     /// Depuis BGRA (format des captures Windows).
     pub fn from_bgra(w: usize, h: usize, bgra: &[u8]) -> Self {
         let mut data = Vec::with_capacity(w * h * 3);
-        for p in bgra.chunks_exact(4) {
+        for p in bgra.as_chunks::<4>().0 {
             data.extend_from_slice(&p[..3]);
         }
         Self { w, h, data }
@@ -82,7 +82,7 @@ impl Bgr {
 
     pub fn save_png(&self, path: &Path) -> Result<(), image::ImageError> {
         let mut rgb = Vec::with_capacity(self.data.len());
-        for p in self.data.chunks_exact(3) {
+        for p in self.data.as_chunks::<3>().0 {
             rgb.extend_from_slice(&[p[2], p[1], p[0]]);
         }
         image::save_buffer(path, &rgb, self.w as u32, self.h as u32, image::ColorType::Rgb8)
@@ -105,7 +105,9 @@ impl Bgr {
     pub fn to_gray(&self) -> Gray {
         let data = self
             .data
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|p| ((p[0] as u32 * 1868 + p[1] as u32 * 9617 + p[2] as u32 * 4899 + 8192) >> 14) as u8)
             .collect();
         Gray { w: self.w, h: self.h, data }
@@ -115,7 +117,7 @@ impl Bgr {
     pub fn sat_val(&self) -> (Vec<u8>, Vec<u8>) {
         let mut s = Vec::with_capacity(self.w * self.h);
         let mut v = Vec::with_capacity(self.w * self.h);
-        for p in self.data.chunks_exact(3) {
+        for p in self.data.as_chunks::<3>().0 {
             let mx = p[0].max(p[1]).max(p[2]) as i32;
             let mn = p[0].min(p[1]).min(p[2]) as i32;
             let diff = mx - mn;
@@ -129,7 +131,7 @@ impl Bgr {
 
     /// Valeur max des 3 canaux de chaque pixel (`img.max(axis=2)`).
     pub fn max_channel(&self) -> Vec<u8> {
-        self.data.chunks_exact(3).map(|p| p[0].max(p[1]).max(p[2])).collect()
+        self.data.as_chunks::<3>().0.iter().map(|p| p[0].max(p[1]).max(p[2])).collect()
     }
 }
 
@@ -181,8 +183,7 @@ impl Gray {
         let (y0, y1) = clamp_span(y, h, self.h);
         let mut out = Gray::new(x1 - x0, y1 - y0, 0);
         for yy in y0..y1 {
-            out.data[(yy - y0) * out.w..(yy - y0 + 1) * out.w]
-                .copy_from_slice(&self.data[yy * self.w + x0..yy * self.w + x1]);
+            out.data[(yy - y0) * out.w..(yy - y0 + 1) * out.w].copy_from_slice(&self.data[yy * self.w + x0..yy * self.w + x1]);
         }
         out
     }
@@ -238,11 +239,7 @@ impl Gray {
         }
         let scale = 255.0 / (mx - mn) as f64;
         let shift = -(mn as f64) * scale;
-        Gray {
-            w: self.w,
-            h: self.h,
-            data: self.data.iter().map(|&v| sat_u8((v as f64 * scale + shift).round_ties_even())).collect(),
-        }
+        Gray { w: self.w, h: self.h, data: self.data.iter().map(|&v| sat_u8((v as f64 * scale + shift).round_ties_even())).collect() }
     }
 }
 
@@ -386,11 +383,7 @@ pub fn resize_cubic(src: &Gray, nw: usize, nh: usize) -> Gray {
         for &sy in yi {
             if rows[sy].is_none() {
                 let line = &src.data[sy * src.w..(sy + 1) * src.w];
-                rows[sy] = Some(
-                    xt.iter()
-                        .map(|(xi, xc)| (0..4).map(|k| line[xi[k]] as i32 * xc[k]).sum())
-                        .collect(),
-                );
+                rows[sy] = Some(xt.iter().map(|(xi, xc)| (0..4).map(|k| line[xi[k]] as i32 * xc[k]).sum()).collect());
             }
         }
         for dx in 0..nw {
@@ -542,15 +535,13 @@ pub fn gaussian_blur(src: &Gray, sigma: f64) -> Gray {
     let mut tmp = vec![0f64; src.w * src.h];
     for y in 0..src.h {
         for x in 0..src.w {
-            tmp[y * src.w + x] =
-                ker.iter().enumerate().map(|(j, k)| k * src.at(refl(x as i64 + j as i64 - r, src.w), y) as f64).sum();
+            tmp[y * src.w + x] = ker.iter().enumerate().map(|(j, k)| k * src.at(refl(x as i64 + j as i64 - r, src.w), y) as f64).sum();
         }
     }
     let mut out = Gray::new(src.w, src.h, 0);
     for y in 0..src.h {
         for x in 0..src.w {
-            let v: f64 =
-                ker.iter().enumerate().map(|(j, k)| k * tmp[refl(y as i64 + j as i64 - r, src.h) * src.w + x]).sum();
+            let v: f64 = ker.iter().enumerate().map(|(j, k)| k * tmp[refl(y as i64 + j as i64 - r, src.h) * src.w + x]).sum();
             out.data[y * src.w + x] = v.round().clamp(0.0, 255.0) as u8;
         }
     }
@@ -693,7 +684,7 @@ impl Spectrum {
             }
             // composantes réelles imposées par la symétrie (sinon realfft refuse)
             spec[0].im = 0.0;
-            if self.w % 2 == 0 {
+            if self.w.is_multiple_of(2) {
                 spec[self.cols - 1].im = 0.0;
             }
             self.c2r.process(&mut spec, &mut row).unwrap();
@@ -807,7 +798,7 @@ impl<'a> TemplateMatcher<'a> {
 pub fn max_loc(w: usize, scores: &[f32]) -> Option<(f32, usize, usize)> {
     let mut best: Option<(f32, usize)> = None;
     for (i, &s) in scores.iter().enumerate() {
-        if best.map_or(true, |(b, _)| s > b) {
+        if best.is_none_or(|(b, _)| s > b) {
             best = Some((s, i));
         }
     }

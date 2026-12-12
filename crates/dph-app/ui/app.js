@@ -913,6 +913,13 @@ function cancelCapture() {
   const name = S.capture; S.capture = null;
   invoke("hotkey_capture", { name, combo: "esc" }).catch(() => {});
 }
+// Fenêtre quittée pendant le choix d'une touche (retour au jeu) : on abandonne, sinon les
+// raccourcis globaux resteraient suspendus.
+window.addEventListener("blur", () => {
+  if (!S.capture) return;
+  cancelCapture();
+  renderPage(true);
+});
 async function finishCapture(combo) {
   const name = S.capture; S.capture = null;
   try {

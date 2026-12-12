@@ -9,3 +9,17 @@ captures/
 /crates/dph-app/tesseract/
 /crates/dph-app/gen/
 /dist/
+
+# Données locales de l'outil (dossier de données en mode portable)
+digit_templates.npz
+dofus_my_prices.json
+dofus_relist_runs.json
+hdv_anchor*.png
+
+# Ancienne version Python (branche main) : rien de tout ça ici
+__pycache__/
+*.py[cod]
+.venv*/
+.ven-win/
+/build/
+/journaux/

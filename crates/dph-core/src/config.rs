@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::paths;
+use crate::sync::LockExt;
 
 pub const CONFIG_VERSION: i64 = 7;
 pub const DEFAULT_PROFILE: &str = "Principal";
@@ -23,8 +24,21 @@ pub const POINT_FIELDS: [&str; 4] = ["price_field", "sell_button", "modify_butto
 
 /// Ambiances valides du thème sombre.
 pub const AMBIENCE_KEYS: [&str; 15] = [
-    "night", "amber", "forest", "ocean", "dofus_standard", "dofus_azur", "dofus_pourpre", "dofus_cendre",
-    "dofus_terre", "dofus_lavande", "dofus_orchidee", "dofus_jade", "dofus_lagon", "dofus_sylve", "dofus_braise",
+    "night",
+    "amber",
+    "forest",
+    "ocean",
+    "dofus_standard",
+    "dofus_azur",
+    "dofus_pourpre",
+    "dofus_cendre",
+    "dofus_terre",
+    "dofus_lavande",
+    "dofus_orchidee",
+    "dofus_jade",
+    "dofus_lagon",
+    "dofus_sylve",
+    "dofus_braise",
 ];
 
 pub fn default_hotkeys() -> IndexMap<String, String> {
@@ -310,7 +324,7 @@ fn truthy(v: &Value) -> bool {
     match v {
         Value::Null => false,
         Value::Bool(b) => *b,
-        Value::Number(n) => n.as_f64().map_or(false, |f| f != 0.0),
+        Value::Number(n) => n.as_f64().is_some_and(|f| f != 0.0),
         Value::String(s) => !s.is_empty(),
         Value::Array(a) => !a.is_empty(),
         Value::Object(o) => !o.is_empty(),
@@ -349,9 +363,8 @@ impl Config {
         if !path.exists() {
             return defaults;
         }
-        let parsed: Result<Map<String, Value>, String> = fs::read_to_string(path)
-            .map_err(|e| e.to_string())
-            .and_then(|t| match serde_json::from_str::<Value>(&t) {
+        let parsed: Result<Map<String, Value>, String> =
+            fs::read_to_string(path).map_err(|e| e.to_string()).and_then(|t| match serde_json::from_str::<Value>(&t) {
                 Ok(Value::Object(m)) => Ok(m),
                 Ok(Value::Null) => Ok(Map::new()),
                 Ok(_) => Err("contenu inattendu".into()),
@@ -364,8 +377,7 @@ impl Config {
                 let keep = keep_unreadable(path);
                 eprintln!(
                     "[Config] Lecture impossible ({e}), valeurs par défaut.{}",
-                    keep.map(|k| format!(" Ancien fichier gardé : {}.", k.file_name().unwrap().to_string_lossy()))
-                        .unwrap_or_default()
+                    keep.map(|k| format!(" Ancien fichier gardé : {}.", k.file_name().unwrap().to_string_lossy())).unwrap_or_default()
                 );
                 return defaults;
             }
@@ -469,7 +481,7 @@ impl Config {
 
     /// Enregistrement atomique (fichier temporaire puis remplacement), un à la fois.
     pub fn save(&mut self, path: &Path) -> std::io::Result<()> {
-        let _guard = CONFIG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = CONFIG_LOCK.lock_safe();
         let data = self.profile_data();
         let name = self.profile.clone();
         self.profiles.insert(name, data);
@@ -616,12 +628,10 @@ impl Config {
 
     /// Décale toutes les zones et tous les points (l'HDV a bougé).
     pub fn shift_zones(&mut self, dx: i32, dy: i32) {
-        for r in self.regions_mut() {
-            if let Some(v) = r {
-                if v.len() >= 2 {
-                    v[0] += dx;
-                    v[1] += dy;
-                }
+        for v in self.regions_mut().into_iter().flatten() {
+            if v.len() >= 2 {
+                v[0] += dx;
+                v[1] += dy;
             }
         }
     }

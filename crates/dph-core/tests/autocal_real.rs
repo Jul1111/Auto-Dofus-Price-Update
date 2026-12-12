@@ -13,7 +13,7 @@ use dph_core::screen::ImageScreen;
 use dph_core::tesseract::Tesseract;
 
 fn fx(name: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures").join(name)
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name)
 }
 
 const OFFSET: (usize, usize) = (700, 300);
@@ -39,10 +39,8 @@ fn model() -> Model {
 
 #[test]
 fn item_keys_match_python() {
-    let keys: Vec<Option<String>> = ["nom_b5958d42.png", "nom_fd90eefb.png", "nom_660bbef6.png"]
-        .iter()
-        .map(|f| item_key(Some(&Bgr::load(&fx(f)).unwrap())))
-        .collect();
+    let keys: Vec<Option<String>> =
+        ["nom_b5958d42.png", "nom_fd90eefb.png", "nom_660bbef6.png"].iter().map(|f| item_key(Some(&Bgr::load(&fx(f)).unwrap()))).collect();
     assert_eq!(keys.iter().map(|k| k.as_deref().unwrap()).collect::<Vec<_>>(), PY_KEYS);
 }
 
@@ -81,7 +79,9 @@ fn finds_all_scales_and_zones_read_correctly() {
     let tess = Tesseract::setup(&Config::default().tesseract_cmd, None).ok().map(|t| t.0);
     let m = model();
     let sale: &[(i64, i64)] = &[(1, 1989), (10, 39999), (100, 159996), (1000, 1599960)];
-    let cases: [(&str, f64, &[(i64, i64)], (i64, i64), i64, i64); 6] = [
+    // (capture, échelle, ventes, position du titre, prix lu, prix moyen)
+    type Case = (&'static str, f64, &'static [(i64, i64)], (i64, i64), i64, i64);
+    let cases: [Case; 6] = [
         ("hdv_echelles/2560x1440_90.png", 1.0, sale, (113, 210), 1989, 2092),
         ("hdv_echelles/2560x1440_80.png", 0.876, sale, (106, 210), 1989, 2092),
         ("hdv_echelles/2560x1440_100.png", 1.124, sale, (106, 210), 1989, 2092),
