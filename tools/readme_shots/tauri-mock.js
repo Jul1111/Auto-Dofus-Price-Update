@@ -53,7 +53,7 @@
     window: { getCurrentWindow: () => ({ minimize(){}, toggleMaximize(){}, close(){} }) },
     webview: { getCurrentWebview: () => ({ setZoom(){ return Promise.resolve(); } }) },
   };
-  setTimeout(() => emit("status", {watched:true, found:true, focus:true, panel: empty ? null : "sell", paused}), 60);
+  setTimeout(() => emit("status", {watched:true, found:true, focus:true, panel: empty ? null : "sell", paused, character: "Mule"}), 60);
   window.__mockEmit = emit;
 })();
 // « #read » : ouvre le tiroir de lecture une fois la page prête (clic dans la page simulée).

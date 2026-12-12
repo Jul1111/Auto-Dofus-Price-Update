@@ -58,7 +58,7 @@
 - **Your own sales recognised**: the tool never goes below your own price, even from one session to the next.
 - **One-click calibration**: the Auction House is found at any resolution and interface scale.
 - **Fast and light**: digits are read in a few milliseconds thanks to a model learned on your screen, in a native executable.
-- **Unobtrusive**: a HUD over the game shows the result of each action (clicks pass through it), and one profile per character keeps its own areas.
+- **Unobtrusive**: a HUD over the game shows the result of each action (clicks pass through it), and profiles follow the character when playing several accounts.
 - **Your colours**: OLED (pure black) or Translucent (Windows Mica / Acrylic) look, and five accent colours.
 
 ## Installation

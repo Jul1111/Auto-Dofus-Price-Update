@@ -61,7 +61,7 @@ Si personne ne vend le lot sélectionné, le prix est estimé depuis les autres 
 
 **`F3` : remettre une vente.** Dans « Mes ventes », sélectionnez une vente. L'outil lit votre prix actuel et le moins cher du tableau. Si quelqu'un est moins cher, il colle le nouveau prix, relit le champ, clique sur **Modifier** (ou `Entrée`), valide la fenêtre « Confirmer » si elle s'ouvre, puis vérifie que le nouveau prix est bien pris. Si vous êtes déjà le moins cher, rien n'est fait.
 
-**`Ctrl+F3` : toute la liste.** À activer dans **Saisie et vente** (désactivé par défaut, mode le plus risqué vis-à-vis des CGU). Les **Lignes de « Mes ventes »** doivent être calibrées. L'outil clique sur chaque vente, la met à jour comme `F3`, puis fait défiler la liste en mesurant le défilement réel. Placez la souris sur une ligne avant d'appuyer pour commencer à cette ligne. Il s'arrête à la fin de la liste, à la limite (400 ventes par défaut), après 3 lignes douteuses de suite, si une modification n'est pas confirmée, ou sur `Ctrl+Alt+P`. À la fin, un résumé indique les prix modifiés, les lignes à revoir et la durée.
+**`Ctrl+F3` : toute la liste.** À activer dans **Saisie et vente** (désactivé par défaut, mode le plus risqué vis-à-vis des CGU). Les **Lignes de « Mes ventes »** doivent être calibrées. L'outil clique sur chaque vente, la met à jour comme `F3`, puis fait défiler la liste en mesurant le défilement réel. Placez la souris sur une ligne avant d'appuyer pour commencer à cette ligne. Il s'arrête à la fin de la liste, à la limite (400 ventes par défaut), après 3 lignes douteuses de suite, si une modification n'est pas confirmée, ou sur `Ctrl+Alt+P`. À la fin, le journal indique le nombre de ventes vues et modifiées, les lignes à revoir et la durée.
 
 Pendant un parcours, la barre du haut affiche **Arrêter** et une barre de progression.
 
@@ -115,7 +115,7 @@ Dans la fenêtre de l'outil : `Ctrl+F` ouvre la recherche, `Ctrl+1` à `Ctrl+9` 
 
 Un profil garde ses propres zones de calibration et son repère : utile pour plusieurs personnages ou plusieurs écrans. Le menu du profil, en bas de la barre latérale, permet de changer de profil, d'en créer un (copie du profil actuel), de le renommer ou de le supprimer (pas le profil actif).
 
-Le choix automatique du profil selon le personnage (réglage **Choisir le profil selon le personnage**) n'est pas encore actif dans cette version : changez de profil depuis le menu.
+**Profil automatique** (réglage **Choisir le profil selon le personnage**, page **Calibration**, activé par défaut) : quand Dofus est au premier plan, l'outil lit le personnage dans le titre de la fenêtre (« Perso - Classe - … ») et active son profil : celui qui lui est associé, sinon un profil qui porte son nom. Le personnage détecté s'affiche dans le menu des profils. Un profil choisi ou créé à la main est associé au personnage en cours. Le changement ne se fait jamais pendant une action.
 
 ## Mises à jour
 

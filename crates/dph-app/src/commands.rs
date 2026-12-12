@@ -78,6 +78,7 @@ pub fn set_paused(app: St, paused: bool) {
 #[tauri::command]
 pub fn profile(app: St, op: String, name: String, new_name: Option<String>) -> Result<Value, String> {
     let mut res = Ok(());
+    let mut linked = None;
     app.engine.update_config(|c| {
         res = match op.as_str() {
             "switch" => c.switch_profile(&name),
@@ -86,8 +87,15 @@ pub fn profile(app: St, op: String, name: String, new_name: Option<String>) -> R
             "delete" => c.delete_profile(&name),
             _ => Err(format!("opération inconnue : {op}")),
         };
+        // Choisi ou créé à la main : devient le profil du personnage en cours (profil auto).
+        if res.is_ok() && (op == "switch" || op == "new") {
+            linked = app.engine.link_character(c);
+        }
     });
     res?;
+    if let Some(ch) = linked {
+        app.log("cal", format!("[Profil] « {} » utilisé désormais pour {ch}.", app.engine.config().profile));
+    }
     Ok(app.snapshot())
 }
 

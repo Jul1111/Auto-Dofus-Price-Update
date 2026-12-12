@@ -19,6 +19,8 @@ struct FakeInput {
     clip: Mutex<Option<String>>,
     /// Simule Windows qui refuse les entrées (jeu lancé en administrateur).
     blocked: AtomicBool,
+    /// Fenêtre au premier plan (titre, exe).
+    fg: Mutex<Option<(String, String)>>,
 }
 
 impl Input for FakeInput {
@@ -45,7 +47,7 @@ impl Input for FakeInput {
         true
     }
     fn foreground(&self) -> Option<(String, String)> {
-        None
+        self.fg.lock().unwrap().clone()
     }
     fn take_blocked(&self) -> bool {
         self.blocked.load(Ordering::Relaxed)
@@ -180,4 +182,41 @@ fn blocked_input_is_reported_and_never_validated() {
     assert!(r.message.contains("administrateur"), "{}", r.message);
     assert_ne!(r.outcome, Outcome::Listed);
     assert!(!input.events.lock().unwrap().contains(&"Enter".to_string()));
+}
+
+#[test]
+fn auto_profile_follows_the_character_in_front() {
+    let mut cfg = Config { auto_profile: true, ..Default::default() };
+    let data = cfg.profile_data();
+    cfg.profiles.insert("Mule".into(), data.clone());
+    cfg.profiles.insert("Principal".into(), data);
+    let Some((e, input, _dir)) = engine("hdv_vente.png", cfg) else { return };
+    let set_fg = |title: &str, exe: &str| *input.fg.lock().unwrap() = Some((title.into(), exe.into()));
+
+    // L'outil lui-même au premier plan : rien.
+    set_fg("Dofus Price Helper", "dofus-price-helper.exe");
+    assert_eq!(e.auto_profile(), None);
+    // Personnage « Mule » : le profil du même nom est activé et associé.
+    set_fg("Mule - Cra - 3.1 - Release", "Dofus.exe");
+    assert_eq!(e.auto_profile().as_deref(), Some("[Profil] « Mule » activé pour Mule."));
+    let c = e.config();
+    assert_eq!((c.profile.as_str(), c.character_profiles.get("Mule").map(String::as_str)), ("Mule", Some("Mule")));
+    assert_eq!(e.auto_profile(), None, "déjà actif : rien à faire");
+    // Autre personnage associé à « Principal ».
+    e.update_config(|c| {
+        c.character_profiles.insert("Perso".into(), "Principal".into());
+    });
+    set_fg("Perso - Iop - 3.1 - Release", "Dofus.exe");
+    assert!(e.auto_profile().is_some());
+    assert_eq!(e.config().profile, "Principal");
+    // Choix à la main : associé au personnage en cours.
+    let mut c = e.config();
+    c.switch_profile("Mule").unwrap();
+    assert_eq!(e.link_character(&mut c).as_deref(), Some("Perso"));
+    assert_eq!(c.character_profiles.get("Perso").map(String::as_str), Some("Mule"));
+    // Désactivé : le personnage est noté, le profil ne change pas.
+    e.update_config(|c| c.auto_profile = false);
+    set_fg("Mule - Cra - 3.1 - Release", "Dofus.exe");
+    assert_eq!(e.auto_profile(), None);
+    assert_eq!((e.config().profile.as_str(), e.character().as_deref()), ("Principal", Some("Mule")));
 }
