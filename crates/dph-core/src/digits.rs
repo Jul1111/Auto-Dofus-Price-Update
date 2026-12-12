@@ -133,7 +133,7 @@ pub enum Class {
     Unknown,
 }
 
-/// Modèles de chiffres pré-appris sur les captures de tests/fixtures (régénérés par
+/// Modèles de chiffres pré-appris sur les captures de crates/dph-core/tests/fixtures (régénérés par
 /// `cargo test -p dph-core --test ocr_real -- --ignored generate_base_digits`). Ils
 /// permettent la lecture rapide dès le premier lancement, avant tout apprentissage.
 pub const BASE_NPZ: &[u8] = include_bytes!("../assets/digits_base.npz");

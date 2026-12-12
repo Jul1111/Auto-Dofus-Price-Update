@@ -13,7 +13,7 @@ use dph_core::screen::ImageScreen;
 use dph_core::tesseract::{ocr_args, Tesseract};
 
 fn fixture(name: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures").join(name)
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name)
 }
 
 fn tesseract() -> Option<Tesseract> {
