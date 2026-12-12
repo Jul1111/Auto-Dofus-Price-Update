@@ -1,0 +1,2 @@
+# Scripts shell : toujours en LF, sinon bash refuse de les lancer après un checkout sous Windows.
+*.sh text eol=lf
