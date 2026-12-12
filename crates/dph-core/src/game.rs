@@ -78,8 +78,19 @@ pub fn profile_for_character(character: Option<&str>, mapping: &indexmap::IndexM
     names.iter().find(|n| n.to_lowercase() == key).cloned()
 }
 
-/// Fenêtre du jeu si le nom de l'exe OU le titre correspond.
+/// Fenêtre de l'outil lui-même (version Rust ou Python, fenêtre principale ou HUD) : son exe
+/// contient « dofus », elle était prise pour le jeu (« Jeu détecté » jeu fermé, et raccourcis
+/// acceptés quand l'outil était au premier plan).
+pub fn is_tool_window(title: &str, exe: &str) -> bool {
+    let exe = exe.to_lowercase();
+    exe.starts_with("dofus-price-helper") || exe.starts_with("dofuspricehelper") || title.starts_with("Dofus Price Helper")
+}
+
+/// Fenêtre du jeu si le nom de l'exe OU le titre correspond (jamais celle de l'outil).
 pub fn is_game_window(title: &str, exe: &str, cfg: &Config) -> bool {
+    if is_tool_window(title, exe) {
+        return false;
+    }
     (!cfg.window_process.is_empty() && exe.to_lowercase().contains(&cfg.window_process.to_lowercase()))
         || (!cfg.window_title.is_empty() && title.to_lowercase().contains(&cfg.window_title.to_lowercase()))
 }
@@ -627,6 +638,16 @@ pub fn measure_shift(before: &Bgr, after: &Bgr, step: usize, expected: Option<f6
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_tool_is_never_taken_for_the_game() {
+        let cfg = Config::default(); // WINDOW_PROCESS = « dofus »
+        assert!(is_game_window("Perso - Iop - 3.1 - Release", "Dofus.exe", &cfg));
+        assert!(!is_game_window("Dofus Price Helper", "dofus-price-helper.exe", &cfg));
+        assert!(!is_game_window("Dofus Price Helper - HUD", "dofus-price-helper.exe", &cfg));
+        assert!(!is_game_window("Dofus Price Helper v1.13.0", "DofusPriceHelper.exe", &cfg));
+        assert!(!is_game_window("Explorateur", "explorer.exe", &cfg));
+    }
 
     #[test]
     fn character_and_profiles() {
