@@ -22,6 +22,7 @@ pub mod pricing;
 pub mod screen;
 pub mod sync;
 pub mod tesseract;
+pub mod update;
 
 pub use config::Config;
 pub use error::{Error, Result};
