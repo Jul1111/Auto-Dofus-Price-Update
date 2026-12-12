@@ -116,10 +116,10 @@ pub fn reset_hotkeys(app: St) -> Result<Value, String> {
 #[tauri::command]
 pub fn hotkey_capture(app: St, name: String, combo: Option<String>) -> Result<Value, String> {
     let Some(combo) = combo else {
-        app.capturing.store(true, Ordering::Relaxed);
+        app.capturing.begin(std::time::Instant::now());
         return Ok(Value::Null);
     };
-    app.capturing.store(false, Ordering::Relaxed);
+    app.capturing.end();
     if combo.is_empty() || combo == "esc" {
         return Ok(Value::Null);
     }

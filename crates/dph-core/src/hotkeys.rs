@@ -218,10 +218,57 @@ impl ModifierTracker {
     }
 }
 
+/// Choix d'un nouveau raccourci en cours : les raccourcis globaux sont suspendus, mais
+/// jamais plus de [`CaptureState::MAX`] (fenêtre quittée sans appuyer sur une touche :
+/// F1 / F3 ne doivent pas rester coupés sans prévenir).
+#[derive(Default)]
+pub struct CaptureState {
+    since: Mutex<Option<Instant>>,
+}
+
+impl CaptureState {
+    pub const MAX: Duration = Duration::from_secs(20);
+
+    pub fn begin(&self, now: Instant) {
+        *self.since.lock_safe() = Some(now);
+    }
+
+    pub fn end(&self) {
+        *self.since.lock_safe() = None;
+    }
+
+    /// Capture en cours à l'instant `now` ? Passé le délai, elle est abandonnée.
+    pub fn active(&self, now: Instant) -> bool {
+        let mut since = self.since.lock_safe();
+        match *since {
+            Some(t) if now.saturating_duration_since(t) < Self::MAX => true,
+            Some(_) => {
+                *since = None;
+                false
+            }
+            None => false,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[test]
+    fn capture_suspends_hotkeys_for_a_limited_time() {
+        let c = CaptureState::default();
+        let t0 = Instant::now();
+        assert!(!c.active(t0));
+        c.begin(t0);
+        assert!(c.active(t0 + Duration::from_secs(1)));
+        c.end();
+        assert!(!c.active(t0 + Duration::from_secs(1)));
+        c.begin(t0);
+        assert!(!c.active(t0 + CaptureState::MAX), "abandonnée passé le délai");
+        assert!(!c.active(t0), "et le reste ensuite");
+    }
 
     #[derive(Default)]
     struct Fake(Mutex<BTreeSet<u16>>);

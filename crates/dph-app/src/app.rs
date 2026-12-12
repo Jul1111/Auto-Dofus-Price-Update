@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use dph_core::config::{region, Config};
 use dph_core::engine::{ActionResult, Level, PriceEngine};
 use dph_core::game::Game;
-use dph_core::hotkeys::HotkeyPoller;
+use dph_core::hotkeys::{CaptureState, HotkeyPoller};
 use dph_core::ocr::Ocr;
 use dph_core::pricing::{compute_price, floor_price};
 use dph_core::tesseract::Tesseract;
@@ -39,8 +39,8 @@ pub struct App {
     pub tesseract_ok: bool,
     jobs: Mutex<Sender<Job>>,
     pub busy: Arc<AtomicBool>,
-    /// Changement de raccourci en cours : les raccourcis globaux sont suspendus.
-    pub capturing: Arc<AtomicBool>,
+    /// Changement de raccourci en cours : les raccourcis globaux sont suspendus (20 s au plus).
+    pub capturing: Arc<CaptureState>,
 }
 
 #[derive(Clone, Serialize)]
@@ -95,7 +95,7 @@ impl App {
             tesseract_ok: ok,
             jobs: Mutex::new(tx),
             busy: Arc::new(AtomicBool::new(false)),
-            capturing: Arc::new(AtomicBool::new(false)),
+            capturing: Arc::new(CaptureState::default()),
         };
         spawn_worker(handle.clone(), engine.clone(), app.busy.clone(), rx);
         spawn_watcher(handle, engine);
@@ -125,7 +125,7 @@ impl App {
             let h = self.handle.clone();
             let capturing = self.capturing.clone();
             let res = self.hotkeys.add(combo, move || {
-                if !capturing.load(Ordering::Relaxed) {
+                if !capturing.active(Instant::now()) {
                     on_hotkey(&h, &name);
                 }
             });
