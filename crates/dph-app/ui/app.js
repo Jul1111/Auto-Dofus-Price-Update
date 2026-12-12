@@ -1121,9 +1121,21 @@ function onStatus(s) {
 function onGlass(mode) { S.glass = mode; app.classList.toggle("no-os-glass", mode === "none"); if (S.page === "apparence" || S.page === "diagnostic") renderPage(true); }
 const NAV_EVENTS = { shortcuts: "raccourcis", calibration: "calibration" };
 
+// Au lancement, la page peut démarrer avant que le moteur soit prêt (détection de Tesseract,
+// chargement des réglages) : get_state est alors refusé. On réessaie au lieu d'abandonner
+// (sinon : page vide ou figée, « Tesseract introuvable » alors qu'il est trouvé).
+async function getState(tries = 150) {
+  for (let i = 0; ; i++) {
+    try { return await invoke("get_state"); }
+    catch (e) { if (i >= tries) throw e; await new Promise((r) => setTimeout(r, 200)); }
+  }
+}
+
 /* ------------------------------------------------------------------ démarrage */
 (async function init() {
-  snapshot = await invoke("get_state");
+  try { snapshot = await getState(); }
+  catch (e) { content.innerHTML = `<div class="banner err" role="alert">${ic("alert")}<span>L'outil n'a pas pu démarrer : ${esc(String(e))}</span></div>`; return; }
+  if (snapshot.status) S.status = snapshot.status;
   cfg = snapshot.config || {};
   $("#ver").textContent = snapshot.version || "";
   S.busy = !!snapshot.busy;
