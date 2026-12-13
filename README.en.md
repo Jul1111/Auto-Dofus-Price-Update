@@ -78,7 +78,7 @@ Nothing else to install: Tesseract is included. The tool then updates itself in 
 1. Install Tesseract: `brew install tesseract` (with [Homebrew](https://brew.sh)).
 2. Download **`DofusPriceHelper-macOS-vX.Y.Z.dmg`** (Intel and Apple Silicon, macOS 10.15 or later) and drag the app into **Applications**.
 3. The app is not signed: on first launch, right-click the app › **Open**, then **Open** (or run `xattr -cr "/Applications/Dofus Price Helper.app"` in Terminal).
-4. Allow it in **System Settings › Privacy & Security**: **Screen Recording** (to see the game) and **Accessibility** (clicks, price entry, hotkeys), then restart it. The tool shows a banner while a permission is missing.
+4. Allow it in **System Settings › Privacy & Security**: **Screen Recording** (to see the game) and **Accessibility** (clicks, price entry, hotkeys), then restart it. The tool shows a banner while a permission is missing. If hotkeys still don't respond, also allow it under **Input Monitoring**.
 
 The editing shortcuts sent to the game are the macOS ones (Cmd+A, Cmd+V); in the settings, "Windows" means the Cmd key.
 

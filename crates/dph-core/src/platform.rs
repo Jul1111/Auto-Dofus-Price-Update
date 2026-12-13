@@ -584,10 +584,14 @@ pub mod unix {
                 .name("souris-clavier".into())
                 .spawn(move || {
                     let mut enigo: Option<Enigo> = None;
+                    let mut asked = false;
                     for (job, reply) in rx {
                         if enigo.is_none() {
                             // Réessayé à chaque action : l'autorisation (macOS) peut arriver après.
-                            match Enigo::new(&Settings::default()) {
+                            // La demande de macOS ne s'ouvre qu'à la première tentative.
+                            let settings = Settings { open_prompt_to_get_permissions: !asked, ..Settings::default() };
+                            asked = true;
+                            match Enigo::new(&settings) {
                                 Ok(e) => enigo = Some(e),
                                 Err(e) => eprintln!("[Entrées] Souris / clavier indisponibles : {e}"),
                             }
