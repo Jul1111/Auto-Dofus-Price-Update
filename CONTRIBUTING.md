@@ -32,7 +32,7 @@ Les discussions sont publiques : relisez ce que vous publiez.
 
 ### Mise en place
 
-Windows 10 ou 11, [Rust](https://rustup.rs) stable, [Tesseract OCR](https://github.com/UB-Mannheim/tesseract/wiki) 5+ (pour les tests) et l'outil de construction de Tauri.
+Windows 10 ou 11, macOS ou Linux, [Rust](https://rustup.rs) stable, [Tesseract OCR](https://github.com/UB-Mannheim/tesseract/wiki) 5+ (pour les tests) et l'outil de construction de Tauri. Sous Linux, les bibliothèques de développement listées dans le job `linux` de [build-rust.yml](.github/workflows/build-rust.yml) (WebKitGTK, PipeWire, xkbcommon…).
 
 ```bash
 git clone https://github.com/Jul1111/Auto-Dofus-Price-Update
@@ -64,7 +64,7 @@ Si Tesseract n'est pas dans `C:\Program Files\Tesseract-OCR\`, indiquez son chem
 | `crates/dph-core/src/img.rs`, `screen.rs` | Traitement d'image, capture d'écran |
 | `crates/dph-core/src/pricing.rs` | Calcul du prix |
 | `crates/dph-core/src/game.rs` | Fenêtre du jeu, saisie, presse-papier, défilement de « Mes ventes » |
-| `crates/dph-core/src/platform.rs` | Accès à Windows (souris, clavier, fenêtres, écrans) derrière les traits `Input` et `KeyState` |
+| `crates/dph-core/src/platform.rs` | Accès au système (souris, clavier, fenêtres, écrans) derrière les traits `Input` et `KeyState` : API Windows, et `xcap` / `enigo` / `device_query` sous macOS et Linux (X11) |
 | `crates/dph-core/src/hotkeys.rs` | Raccourcis globaux (lecture de l'état du clavier) |
 | `crates/dph-core/src/history.rs`, `my_prices.rs` | Historique des prix, mémoire de vos ventes |
 | `crates/dph-core/src/update.rs` | Mise à jour en un clic (releases GitHub, vérification, installation) |
@@ -112,13 +112,15 @@ git tag vX.Y.Z
 git push origin vX.Y.Z
 ```
 
-La CI vérifie que le tag correspond à la version, puis publie la release avec `DofusPriceHelper-Setup-vX.Y.Z.exe` et `Portable-DofusPriceHelper-vX.Y.Z.zip`. Les outils déjà installés la proposent alors en un clic.
+La CI vérifie que le tag correspond à la version, puis publie la release avec `DofusPriceHelper-Setup-vX.Y.Z.exe` et `Portable-DofusPriceHelper-vX.Y.Z.zip` (Windows), `DofusPriceHelper-macOS-vX.Y.Z.dmg` et `DofusPriceHelper-Linux-vX.Y.Z.deb` / `.AppImage`. Les outils Windows déjà installés la proposent alors en un clic.
 
-Construction locale (Windows) :
+Construction locale :
 
 ```bash
 cd crates/dph-app
-cargo tauri build      # installeur NSIS dans target/release/bundle/nsis
+cargo tauri build                                              # Windows : installeur NSIS (target/release/bundle/nsis)
+cargo tauri build --target universal-apple-darwin --bundles app,dmg   # macOS
+cargo tauri build --bundles deb,appimage                       # Linux
 ```
 
 ## Comportement

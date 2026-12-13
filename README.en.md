@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/Jul1111/Auto-Dofus-Price-Update/releases"><img src="https://img.shields.io/github/downloads/Jul1111/Auto-Dofus-Price-Update/total?label=downloads&color=E8A317" alt="Total downloads"></a>
   <a href="https://github.com/Jul1111/Auto-Dofus-Price-Update/releases/latest"><img src="https://img.shields.io/github/v/release/Jul1111/Auto-Dofus-Price-Update?label=version" alt="Latest version"></a>
-  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6" alt="Windows 10 and 11">
+  <img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-0078D6" alt="Windows, macOS and Linux">
   <img src="https://img.shields.io/badge/Rust-Tauri%202-B7410E?logo=rust&logoColor=white" alt="Rust and Tauri 2">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
 </p>
@@ -59,7 +59,7 @@
 - **One-click calibration**: the Auction House is found at any resolution and interface scale.
 - **Fast and light**: digits are read in a few milliseconds thanks to a model learned on your screen, in a native executable.
 - **Unobtrusive**: a HUD over the game shows the result of each action (clicks pass through it), and profiles follow the character when playing several accounts.
-- **Your colours**: OLED (pure black) or Translucent (Windows Mica / Acrylic) look, and five accent colours.
+- **Your colours**: OLED (pure black) or Translucent (Windows Mica / Acrylic, macOS Vibrancy) look, and five accent colours.
 
 ## Installation
 
@@ -72,6 +72,23 @@ Nothing else to install: Tesseract is included. The tool then updates itself in 
 
 > [!NOTE]
 > The executable is not signed and reads the keyboard. Windows SmartScreen may show "Windows protected your PC": click "More info", then "Run anyway". Some antivirus software may also flag it.
+
+### macOS
+
+1. Install Tesseract: `brew install tesseract` (with [Homebrew](https://brew.sh)).
+2. Download **`DofusPriceHelper-macOS-vX.Y.Z.dmg`** (Intel and Apple Silicon, macOS 10.15 or later) and drag the app into **Applications**.
+3. The app is not signed: on first launch, right-click the app › **Open**, then **Open** (or run `xattr -cr "/Applications/Dofus Price Helper.app"` in Terminal).
+4. Allow it in **System Settings › Privacy & Security**: **Screen Recording** (to see the game) and **Accessibility** (clicks, price entry, hotkeys), then restart it. The tool shows a banner while a permission is missing. If hotkeys still don't respond, also allow it under **Input Monitoring**.
+
+The editing shortcuts sent to the game are the macOS ones (Cmd+A, Cmd+V); in the settings, "Windows" means the Cmd key.
+
+### Linux
+
+1. Install Tesseract: `sudo apt install tesseract-ocr` (or your distribution's `tesseract` package).
+2. Download **`DofusPriceHelper-Linux-vX.Y.Z.deb`** (Debian, Ubuntu and derivatives: `sudo apt install ./DofusPriceHelper-Linux-vX.Y.Z.deb`, which also installs Tesseract) or **`DofusPriceHelper-Linux-vX.Y.Z.AppImage`** (any recent distribution: `chmod +x`, then run it).
+3. Log into an **X11 (Xorg)** session: under Wayland, screen capture, clicks and global hotkeys are not reliable (the tool shows a banner).
+
+On macOS and Linux, updates are downloaded from the release page (no one-click install).
 
 ## Quick start
 

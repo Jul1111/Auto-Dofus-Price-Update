@@ -83,7 +83,10 @@ pub fn profile_for_character(character: Option<&str>, mapping: &indexmap::IndexM
 /// acceptés quand l'outil était au premier plan).
 pub fn is_tool_window(title: &str, exe: &str) -> bool {
     let exe = exe.to_lowercase();
-    exe.starts_with("dofus-price-helper") || exe.starts_with("dofuspricehelper") || title.starts_with("Dofus Price Helper")
+    exe.starts_with("dofus-price-helper")
+        || exe.starts_with("dofuspricehelper")
+        || exe.starts_with("dofus price helper")
+        || title.starts_with("Dofus Price Helper")
 }
 
 /// Fenêtre du jeu si le nom de l'exe OU le titre correspond (jamais celle de l'outil).

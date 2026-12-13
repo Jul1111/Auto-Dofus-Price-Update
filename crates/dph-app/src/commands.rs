@@ -158,10 +158,14 @@ pub fn toggle_hud(h: AppHandle) -> Result<bool, String> {
 #[tauri::command]
 pub fn open_data_dir() {
     let dir = paths::ensure_data_dir();
-    #[cfg(windows)]
-    let _ = std::process::Command::new("explorer").arg(dir).spawn();
-    #[cfg(not(windows))]
-    let _ = std::process::Command::new("xdg-open").arg(dir).spawn();
+    let opener = if cfg!(windows) {
+        "explorer"
+    } else if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    let _ = std::process::Command::new(opener).arg(dir).spawn();
 }
 
 /// Aperçu du prix calculé pour un prix concurrent donné, avec les réglages en cours.
@@ -194,7 +198,15 @@ pub fn backdrop_sample(app: St) -> Option<Value> {
     }
     let (pos, size) = (w.outer_position().ok()?, w.outer_size().ok()?);
     let screen = app.engine.game.ocr.screen.clone();
+    #[cfg(not(target_os = "macos"))]
     let win = (pos.x, pos.y, size.width as i32, size.height as i32);
+    // macOS : la capture est en points, la fenêtre en pixels physiques.
+    #[cfg(target_os = "macos")]
+    let win = {
+        let s = w.scale_factor().unwrap_or(1.0);
+        let (p, z) = (pos.to_logical::<f64>(s), size.to_logical::<f64>(s));
+        (p.x.round() as i32, p.y.round() as i32, z.width.round() as i32, z.height.round() as i32)
+    };
     let imgs: Vec<_> = bands_around(win, screen.bounds(), BACKDROP_BAND).into_iter().filter_map(|r| screen.grab(r).ok()).collect();
     backdrop_stats(&imgs)
 }

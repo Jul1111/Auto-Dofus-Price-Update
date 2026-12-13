@@ -25,6 +25,16 @@ pub fn install_kind() -> InstallKind {
     update::install_kind(&paths::app_dir())
 }
 
+/// Fichier installable en un clic. Les fichiers publiés (installeur, zip portable) sont ceux
+/// de Windows : sous macOS et Linux, la mise à jour se télécharge depuis la page de la release.
+fn one_click_asset(r: &Release, kind: InstallKind) -> Option<&dph_core::update::Asset> {
+    if cfg!(windows) {
+        r.asset(kind)
+    } else {
+        None
+    }
+}
+
 /// Au lancement : ménage d'une mise à jour portable, puis vérification (si activée).
 pub fn on_startup(h: &AppHandle, check: bool) {
     update::cleanup_old(&paths::app_dir());
@@ -65,7 +75,7 @@ pub fn check_now(h: &AppHandle, quiet: bool) {
 /// Ce que la page affiche d'une release.
 pub fn view(r: &Release) -> Value {
     let kind = install_kind();
-    let asset = r.asset(kind);
+    let asset = one_click_asset(r, kind);
     json!({
         "tag": r.tag,
         "page_url": r.page_url,
@@ -86,7 +96,7 @@ pub fn install(h: &AppHandle) -> Result<(), String> {
         return Err("Aucune mise à jour trouvée : vérifiez d'abord.".into());
     };
     let kind = install_kind();
-    let Some(asset) = release.asset(kind).cloned() else {
+    let Some(asset) = one_click_asset(&release, kind).cloned() else {
         return Err(format!("{} ne peut pas s'installer en un clic : téléchargez-la depuis sa page.", release.tag));
     };
     let h = h.clone();

@@ -128,9 +128,26 @@ pub fn tesseract_version(cmd: &Path) -> Option<(u32, u32)> {
     Some((c[1].parse().ok()?, c[2].parse().ok()?))
 }
 
+/// Dossiers où brew / apt installent Tesseract : une application lancée depuis le Finder ou
+/// un menu ne reçoit pas le PATH du terminal (`/opt/homebrew/bin` en est absent).
+const UNIX_BIN_DIRS: [&str; 4] = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/opt/local/bin"];
+
 fn which(name: &str) -> Option<PathBuf> {
     let exe = if cfg!(windows) { format!("{name}.exe") } else { name.to_string() };
-    std::env::split_paths(&std::env::var_os("PATH")?).map(|d| d.join(&exe)).find(|p| p.is_file())
+    let path = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect::<Vec<_>>()).unwrap_or_default();
+    let extra = if cfg!(windows) { &[][..] } else { &UNIX_BIN_DIRS[..] };
+    path.into_iter().chain(extra.iter().map(PathBuf::from)).map(|d| d.join(&exe)).find(|p| p.is_file())
+}
+
+/// Comment installer Tesseract sur ce système.
+fn install_hint() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "Installer Tesseract (brew install tesseract)"
+    } else if cfg!(target_os = "linux") {
+        "Installer Tesseract (sudo apt install tesseract-ocr, ou le paquet tesseract de votre distribution)"
+    } else {
+        "Installer Tesseract (version 5 ou plus)"
+    }
 }
 
 impl Tesseract {
@@ -159,9 +176,10 @@ impl Tesseract {
         }
         let pick = good.into_iter().next().or_else(|| candidates.into_iter().find(|c| c.1.is_some()));
         let Some((cmd, ver, origin)) = pick else {
-            return Err("Tesseract introuvable. Installer Tesseract (version 5 ou plus) ou corriger TESSERACT_CMD \
-                        dans dofus_price_helper_config.json."
-                .into());
+            return Err(format!(
+                "Tesseract introuvable. {} ou corriger TESSERACT_CMD dans dofus_price_helper_config.json.",
+                install_hint()
+            ));
         };
         let used = match ver {
             Some((a, b)) => format!("Tesseract {a}.{b} ({origin})"),

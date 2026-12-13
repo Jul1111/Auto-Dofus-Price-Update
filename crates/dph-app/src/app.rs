@@ -36,6 +36,8 @@ pub struct App {
     pub cfg_path: PathBuf,
     pub hotkeys: Arc<HotkeyPoller>,
     pub tesseract_warn: Option<String>,
+    /// Autorisations manquantes (macOS), session Wayland (Linux) : bandeau dans la page.
+    pub system_warn: Vec<String>,
     pub tesseract_ok: bool,
     jobs: Mutex<Sender<Job>>,
     pub busy: Arc<AtomicBool>,
@@ -95,6 +97,7 @@ impl App {
             cfg_path,
             hotkeys: HotkeyPoller::new(platform::native_key_state()),
             tesseract_warn: warn,
+            system_warn: platform::setup_problems(),
             tesseract_ok: ok,
             jobs: Mutex::new(tx),
             busy: Arc::new(AtomicBool::new(false)),
@@ -152,6 +155,7 @@ impl App {
             "profiles": cfg.profile_names(),
             "profile": cfg.profile,
             "tesseract": { "ok": self.tesseract_ok, "warn": self.tesseract_warn },
+            "system_warn": self.system_warn,
             "busy": self.busy.load(Ordering::Relaxed),
             "paused": self.engine.paused.load(Ordering::Relaxed),
             "calibrated": calibrated(&cfg),
@@ -439,8 +443,8 @@ fn spawn_watcher(h: AppHandle, engine: Arc<PriceEngine>, status: Arc<Mutex<Value
 
 // ------------------------------------------------------------------ apparence
 
-/// Effet translucide de Windows : Mica (Windows 11), sinon Acrylic (Windows 10), sinon
-/// fond opaque (géré par la page, qui reçoit la classe `no-glass`).
+/// Effet translucide du système : Mica (Windows 11), sinon Acrylic (Windows 10), Vibrancy
+/// (macOS), sinon fond opaque (géré par la page, qui reçoit la classe `no-os-glass`).
 pub fn apply_glass(w: &WebviewWindow, cfg: &Config) -> &'static str {
     let mode = glass_mode(w, cfg);
     let _ = w.emit("glass", mode);
@@ -466,7 +470,21 @@ fn glass_mode(w: &WebviewWindow, cfg: &Config) -> &'static str {
     "none"
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+fn glass_mode(w: &WebviewWindow, cfg: &Config) -> &'static str {
+    use window_vibrancy::{apply_vibrancy, clear_vibrancy, NSVisualEffectMaterial, NSVisualEffectState};
+    let _ = clear_vibrancy(w);
+    if cfg.ui_style != "glass" {
+        return "none";
+    }
+    // fenêtre sans bord : coins arrondis comme ceux de la page
+    match apply_vibrancy(w, NSVisualEffectMaterial::HudWindow, Some(NSVisualEffectState::Active), Some(12.0)) {
+        Ok(()) => "vibrancy",
+        Err(_) => "none",
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn glass_mode(_: &WebviewWindow, _: &Config) -> &'static str {
     "none"
 }
