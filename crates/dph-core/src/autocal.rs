@@ -68,9 +68,11 @@ pub struct Model {
 
 /// Dossier du modèle livré avec l'outil (à côté de l'exe, sinon dossier du projet).
 pub fn model_dir() -> PathBuf {
-    let beside = crate::paths::app_dir().join("modele_hdv");
-    if beside.join("modele.json").exists() {
-        return beside;
+    for dir in crate::paths::resource_dirs() {
+        let beside = dir.join("modele_hdv");
+        if beside.join("modele.json").exists() {
+            return beside;
+        }
     }
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../modele_hdv")
 }

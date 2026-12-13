@@ -191,7 +191,8 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             config_version: CONFIG_VERSION,
-            tesseract_cmd: r"C:\Program Files\Tesseract-OCR\tesseract.exe".into(),
+            // ailleurs que sous Windows : cherché dans le PATH et les dossiers de brew / apt
+            tesseract_cmd: if cfg!(windows) { r"C:\Program Files\Tesseract-OCR\tesseract.exe" } else { "" }.into(),
             lots: vec![1, 10, 100, 1000],
             table_region: None,
             qty_region: None,

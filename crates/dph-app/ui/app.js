@@ -522,9 +522,11 @@ function groupsHTML(page) {
 }
 function head(id, right) { return `<div class="phead"><div><h1>${esc(PAGES[id].label)}</h1><p>${esc(DESC[id] || "")}</p></div>${right || ""}</div>`; }
 function tessBanner() {
+  // macOS (autorisations), Linux (Wayland) : ce qui empêche de voir l'écran ou d'agir sur le jeu
+  const sys = (snapshot.system_warn || []).map((w) => `<div class="banner err" role="alert">${ic("alert")}<span>${esc(w)}</span></div>`).join("");
   const t = snapshot.tesseract || {};
-  if (t.ok && !t.warn) return "";
-  return `<div class="banner ${t.ok ? "" : "err"}" role="alert">${ic("alert")}<span>${esc(t.warn || "Tesseract introuvable : la lecture de secours ne marchera pas.")}</span></div>`;
+  if (t.ok && !t.warn) return sys;
+  return sys + `<div class="banner ${t.ok ? "" : "err"}" role="alert">${ic("alert")}<span>${esc(t.warn || "Tesseract introuvable : la lecture de secours ne marchera pas.")}</span></div>`;
 }
 
 /* ------------------------------------------------------------------ pages */
@@ -585,7 +587,7 @@ const PAGE = {
       </section>
       ${app.dataset.mode === "cinema" ? `<section class="card preview" style="margin-top:14px">
         <div class="tile-h"><h2>${ic("monitor")}Derrière la fenêtre</h2></div>
-        <p class="note" style="margin:0">${ic("info")}<span>${S.scene ? `Luminosité mesurée : <b class="mono">${Math.round(S.scene.lum * 100)} %</b> · fenêtre en ton ${S.tone === "light" ? "clair" : "sombre"}.` : "Rien à mesurer (fenêtre en plein écran ou cachée)."}${S.glass === "none" ? " Windows refuse l'effet verre : fond opaque." : ""}</span></p>
+        <p class="note" style="margin:0">${ic("info")}<span>${S.scene ? `Luminosité mesurée : <b class="mono">${Math.round(S.scene.lum * 100)} %</b> · fenêtre en ton ${S.tone === "light" ? "clair" : "sombre"}.` : "Rien à mesurer (fenêtre en plein écran ou cachée)."}${S.glass === "none" ? " Le système refuse l'effet verre : fond opaque." : ""}</span></p>
       </section>` : ""}</aside></div>`;
   },
   application() { return head("application") + updateCard() + `<div class="groups narrow">${groupsHTML("application")}</div>`; },
@@ -674,7 +676,7 @@ const PAGE = {
           <dt>Profil</dt><dd>${esc(cfg.PROFILE || "")}</dd>
           <dt>Zones calibrées</dt><dd>${calibratedCount()} / ${ZONES.length}</dd>
           <dt>Tesseract</dt><dd>${t.ok ? "Trouvé" : "Introuvable"}</dd>
-          <dt>Effet verre</dt><dd>${esc({ mica: "Mica", acrylic: "Acrylic", none: "Aucun (opaque)" }[S.glass] || S.glass)}</dd>
+          <dt>Effet verre</dt><dd>${esc({ mica: "Mica", acrylic: "Acrylic", vibrancy: "Vibrancy (macOS)", none: "Aucun (opaque)" }[S.glass] || S.glass)}</dd>
           <dt>Réglages</dt><dd style="word-break:break-all">${esc(snapshot.config_path || "")}</dd>
         </dl>
         <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px">

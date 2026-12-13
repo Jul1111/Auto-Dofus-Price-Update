@@ -15,12 +15,12 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 dph-core = { path = "../dph-core" }
-tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri = { version = "2", features = ["tray-icon", "image-png", "macos-private-api"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 chrono = "0.4"
 csv = "1"
 indexmap = "2"
 
-[target.'cfg(windows)'.dependencies]
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 window-vibrancy = "0.6"
